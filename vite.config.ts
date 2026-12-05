@@ -221,6 +221,10 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: {
         "@": path.join(root, "src"),
+        // sharp é nativo: no Cloudflare Workers derruba o servidor no boot.
+        ...(isVercelDeployTarget()
+          ? {}
+          : { sharp: path.join(root, "src/lib/capture/ocr/fallback/sharp-unavailable.ts") }),
       },
       dedupe: [
         "react",
