@@ -10,6 +10,7 @@ import {
   runQuery,
 } from "@/lib/server/fn-helpers";
 import {
+  approveAllPendingContractRules,
   listContractRuleProposals,
   listOperatorContractsForReview,
   reviewContractRuleProposal,
@@ -58,4 +59,10 @@ export const reviewContractRuleProposalFn = createServerFn({ method: "POST" })
   .inputValidator(parseReviewInput)
   .handler(async ({ data }) => {
     return runMutation((ctx) => reviewContractRuleProposal(ctx, data));
+  });
+
+export const approveAllPendingContractRulesFn = createServerFn({ method: "POST" })
+  .inputValidator(parseOperatorContractId)
+  .handler(async ({ data }) => {
+    return runMutation((ctx) => approveAllPendingContractRules(ctx, data.operatorContractId));
   });

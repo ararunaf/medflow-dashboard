@@ -2,14 +2,11 @@
  * Cliente — ingestão de contrato de operadora pela tela de Contratos.
  */
 import {
-  extractOperatorContractRulesFn,
   indexOperatorContractFn,
   prepareOperatorContractUploadFn,
+  studyOperatorContractFn,
 } from "@/lib/capture/api/contract-ingestion-server";
-import {
-  CONTRACT_RULE_CATEGORIES,
-  type ContractRuleCategory,
-} from "@/lib/capture/contract/types/contract-rule-proposal";
+import type { ContractRuleCategory } from "@/lib/capture/contract/types/contract-rule-proposal";
 import type { MutationResult } from "@/lib/operations/api";
 import { unwrap } from "@/lib/queries/result";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -26,8 +23,16 @@ export const CONTRACT_CATEGORY_LABELS: Record<ContractRuleCategory, string> = {
 export type ContractIngestionStep =
   | { kind: "uploading" }
   | { kind: "indexing" }
-  | { kind: "extracting"; category: ContractRuleCategory; index: number; total: number }
-  | { kind: "done"; contractId: string; proposals: number; failedCategories: string[] }
+  | { kind: "studying"; contractId: string; chunksRead: number; chunksTotal: number }
+  | {
+      kind: "done";
+      contractId: string;
+      proposals: number;
+      chunksRead: number;
+      chunksTotal: number;
+      /** Lote que falhou e não foi lido — "Continuar o estudo" retoma daqui. */
+      stoppedAt: number | null;
+    }
   | { kind: "already_indexed"; contractId: string };
 
 type Prepared =
@@ -70,21 +75,60 @@ export async function ingestOperatorContract(
     })) as MutationResult<unknown>,
   );
 
+  await studyOperatorContract(prepared.contractId, onStep);
+}
+
+type StudyBatch = {
+  chunksTotal: number;
+  chunksRead: number;
+  nextOffset: number | null;
+  proposalsAdded: number;
+};
+
+/**
+ * A IA lê o contrato inteiro, lote por lote de cláusulas. Um lote que falha
+ * é tentado de novo uma vez; se falhar de novo, o estudo para ali e a tela
+ * oferece "Continuar o estudo" (from = onde parou).
+ */
+export async function studyOperatorContract(
+  contractId: string,
+  onStep: (step: ContractIngestionStep) => void,
+  from = 0,
+): Promise<void> {
+  let offset: number | null = from;
   let proposals = 0;
-  const failedCategories: string[] = [];
-  for (const [index, category] of CONTRACT_RULE_CATEGORIES.entries()) {
-    onStep({ kind: "extracting", category, index, total: CONTRACT_RULE_CATEGORIES.length });
-    try {
-      const result = unwrap<{ proposalCount: number }>(
-        (await extractOperatorContractRulesFn({
-          data: { contractId: prepared.contractId, category },
-        })) as MutationResult<{ proposalCount: number }>,
-      );
-      proposals += result.proposalCount;
-    } catch {
-      // Uma categoria que falha não invalida as demais — a tela lista quais refazer.
-      failedCategories.push(CONTRACT_CATEGORY_LABELS[category]);
+  let chunksRead = from;
+  let chunksTotal = 0;
+  onStep({ kind: "studying", contractId, chunksRead, chunksTotal });
+  while (offset != null) {
+    let batch: StudyBatch | null = null;
+    for (let attempt = 0; attempt < 2 && !batch; attempt += 1) {
+      try {
+        batch = unwrap<StudyBatch>(
+          (await studyOperatorContractFn({
+            data: { contractId, offset },
+          })) as MutationResult<StudyBatch>,
+        );
+      } catch (err) {
+        if (attempt === 1) {
+          onStep({
+            kind: "done",
+            contractId,
+            proposals,
+            chunksRead,
+            chunksTotal,
+            stoppedAt: offset,
+          });
+          throw err;
+        }
+      }
     }
+    if (!batch) break;
+    proposals += batch.proposalsAdded;
+    chunksRead = batch.chunksRead;
+    chunksTotal = batch.chunksTotal;
+    offset = batch.nextOffset;
+    onStep({ kind: "studying", contractId, chunksRead, chunksTotal });
   }
-  onStep({ kind: "done", contractId: prepared.contractId, proposals, failedCategories });
+  onStep({ kind: "done", contractId, proposals, chunksRead, chunksTotal, stoppedAt: null });
 }

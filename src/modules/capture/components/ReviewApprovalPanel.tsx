@@ -88,7 +88,7 @@ export function ReviewApprovalPanel({
               <li key={b.key}>
                 <span className="font-mono">{b.ruleId}</span>{" "}
                 <span className="text-muted-foreground">
-                  ({b.source === "contrato" ? "contrato" : "auditoria"} · {b.field})
+                  ({b.source === "auditoria" ? "auditoria" : b.source} · {b.field})
                 </span>{" "}
                 — {b.message}
               </li>

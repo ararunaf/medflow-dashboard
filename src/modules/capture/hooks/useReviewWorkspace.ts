@@ -21,7 +21,12 @@ import type { OcrResultSummary, RawOcrResult } from "@/lib/capture/ocr";
 import type { StructuredGuide, StructuredGuideSummary } from "@/lib/capture/parser";
 import { dbStatusToPhase } from "../utils/status-map";
 import type { CapturePhase } from "../types";
-import { fetchReviewWorkspace, submitReviewApproval } from "../services/review-client";
+import {
+  fetchReviewWorkspace,
+  requestGuideContractReaudit,
+  submitContractRuleConfirmation,
+  submitReviewApproval,
+} from "../services/review-client";
 import { getDownloadUrl, getPreviewUrl } from "../services/storage-service";
 
 export function useReviewWorkspace(sessionId: string) {
@@ -120,6 +125,45 @@ export function useReviewWorkspace(sessionId: string) {
     [sessionId],
   );
 
+  const [conformityBusy, setConformityBusy] = useState(false);
+
+  /** Conferência humana de uma cláusula do contrato nesta guia. */
+  const confirmContractRule = useCallback(
+    async (ruleId: string, confirmed: boolean, note?: string) => {
+      setConformityBusy(true);
+      setError(null);
+      try {
+        const conformity = await submitContractRuleConfirmation({
+          sessionId,
+          ruleId,
+          confirmed,
+          note,
+        });
+        setSnapshot((prev) => (prev ? { ...prev, conformity } : prev));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setConformityBusy(false);
+      }
+    },
+    [sessionId],
+  );
+
+  /** Refaz a conferência do contrato com as regras aprovadas de agora. */
+  const reauditContract = useCallback(async () => {
+    setConformityBusy(true);
+    setError(null);
+    try {
+      await requestGuideContractReaudit(sessionId);
+      const data = await fetchReviewWorkspace(sessionId);
+      setSnapshot(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setConformityBusy(false);
+    }
+  }, [sessionId]);
+
   const downloadDocument = useCallback(async () => {
     const url = await getDownloadUrl(sessionId);
     window.open(url, "_blank");
@@ -149,6 +193,10 @@ export function useReviewWorkspace(sessionId: string) {
     fieldAuditSummary,
     fieldAuditReport: fieldAuditReport as FieldAuditReport | null,
     statusHistory,
+    conformity: snapshot?.conformity ?? null,
+    conformityBusy,
+    confirmContractRule,
+    reauditContract,
     ocr: ocrResult as RawOcrResult | null,
     refresh,
     navigatePanel,

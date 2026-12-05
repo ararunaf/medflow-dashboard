@@ -16,6 +16,9 @@ import { loadAuditReport } from "../../audit/infrastructure/audit-storage";
 import type { AuditReport } from "../../audit/types/audit-report";
 import { ensureCaptureTissKnowledge } from "../../enterprise/tiss-knowledge-gateway";
 import { getDefaultContractIntelligenceEngine } from "../engine/contract-intelligence-engine";
+import { refreshContractRules } from "../registry/contract-knowledge-registry";
+import { evaluateGuideConformity, toConformitySummary } from "../../review/conformity";
+import { parseReviewMetadata } from "../../review/review-workspace-service";
 import {
   buildContractIntelligenceSummaryFromResult,
   loadContractIntelligenceReport,
@@ -64,6 +67,8 @@ export class ContractIntelligenceService {
     try {
       // TISS-CONV-01: rótulos/versão TISS via Enterprise Catalog antes do enrich.
       await ensureCaptureTissKnowledge();
+      // Regras aprovadas há pouco (inclusive em outra instância) valem já.
+      await refreshContractRules();
       const { report } = this.engine.enrich(guide, auditReport.findings, {
         sessionId,
         tenantId: ctx.tenantId,
@@ -90,6 +95,20 @@ export class ContractIntelligenceService {
           contractResolved: report.summary.contractResolved,
         },
       };
+
+      // Selo OK já sai da auditoria (listas mostram sem precisar abrir a guia);
+      // correções e conferências humanas depois o recalculam na tela da guia.
+      const review = parseReviewMetadata(metadata);
+      const conformity = evaluateGuideConformity({
+        auditDone: true,
+        contractDone: true,
+        auditFindings: auditReport.findings,
+        contractReport: report,
+        corrections: null,
+        ruleConfirmations: review.ruleConfirmations ?? {},
+        currentRuleSetFingerprint: report.ruleSetFingerprint ?? null,
+      });
+      metadata = { ...metadata, conformity: toConformitySummary(conformity) as unknown as Json };
 
       metadata = appendCaptureEvent(
         metadata,

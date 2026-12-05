@@ -10,6 +10,8 @@
  * contra o texto real do contrato antes de aprovar.
  */
 
+import type { ContractRuleCheck } from "./contract-rule-check";
+
 export const CONTRACT_RULE_CATEGORIES = [
   "cobertura",
   "preco",
@@ -37,4 +39,6 @@ export type ContractRuleProposal = {
   suggestedGuideType?: string;
   suggestedProcedureType?: string;
   suggestedSeverity?: string;
+  /** Como a auditoria confere a regra na guia (estudo completo do contrato). */
+  check?: ContractRuleCheck;
 };

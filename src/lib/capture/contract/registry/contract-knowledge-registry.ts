@@ -90,6 +90,40 @@ export class ContractKnowledgeRegistryStore {
   }
 
   /**
+   * Impressão digital das regras de contrato aprovadas (ai_approved) que
+   * valem para a operadora no tenant. Muda quando uma regra é aprovada,
+   * editada ou sai — é assim que uma guia auditada com o conjunto antigo
+   * aparece como "reauditar" em vez de manter um OK velho.
+   */
+  getApprovedRuleSetFingerprint(operatorAns: string | null, tenantId?: string): string {
+    if (!operatorAns) return "none";
+    const rules = this.getRulesForOperator(operatorAns, tenantId).filter(
+      (r) => r.origin === "ai_approved",
+    );
+    return fingerprintContractRules(rules);
+  }
+
+  /**
+   * Troca de uma vez todas as versões vindas da fonte externa (Supabase):
+   * as carregadas antes e que não vieram agora SAEM do registro — uma
+   * releitura periódica reflete aprovações novas sem reiniciar o servidor.
+   */
+  replaceExternalVersions(versions: readonly ContractRegistryVersion[]): void {
+    const key = (v: ContractRegistryVersion) =>
+      `${v.operator}::${v.contract}::${v.version}::${v.tenantId ?? ""}`;
+    const previous = this.externalKeys;
+    const kept = this.registry.versions.filter((v) => !previous.has(key(v)));
+    this.externalKeys = new Set(versions.map(key));
+    this.registry = {
+      ...this.registry,
+      updatedAt: new Date().toISOString(),
+      versions: [...kept, ...versions],
+    };
+  }
+
+  private externalKeys = new Set<string>();
+
+  /**
    * Substitui (upsert por operator+contract+version) as versões carregadas de
    * uma fonte externa (ex.: Supabase, ver src/lib/server/contract-rules-backend.ts).
    * Idempotente — chamar de novo com os mesmos dados não duplica versões.
@@ -106,6 +140,38 @@ export class ContractKnowledgeRegistryStore {
       versions: [...kept, ...versions],
     };
   }
+}
+
+/** FNV-1a 32 bits — estável entre servidores, suficiente para detectar mudança. */
+export function fingerprintContractRules(rules: readonly ContractRule[]): string {
+  if (rules.length === 0) return "none";
+  const canonical = rules
+    .map((r) => `${r.ruleId}|${r.description}|${JSON.stringify(r.check ?? null)}|${r.guideType}`)
+    .sort()
+    .join("\n");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < canonical.length; i += 1) {
+    hash ^= canonical.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${rules.length}-${hash.toString(16).padStart(8, "0")}`;
+}
+
+type ContractRulesRefresher = (options?: { force?: boolean }) => Promise<unknown>;
+let rulesRefresher: ContractRulesRefresher | null = null;
+
+/**
+ * O servidor registra aqui quem relê as regras do Supabase
+ * (src/lib/server/contract-rules-backend.ts). O motor contratual chama
+ * refreshContractRules() antes de auditar — sem importar código de servidor.
+ */
+export function setContractRulesRefresher(fn: ContractRulesRefresher | null): void {
+  rulesRefresher = fn;
+}
+
+export async function refreshContractRules(options?: { force?: boolean }): Promise<void> {
+  if (!rulesRefresher) return;
+  await rulesRefresher(options);
 }
 
 let defaultStore: ContractKnowledgeRegistryStore | null = null;

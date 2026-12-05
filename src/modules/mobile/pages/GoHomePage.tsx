@@ -25,6 +25,11 @@ export function GoHomePage() {
   const approvedWithoutBilling = [...capturedApprovedIds].filter(
     (id) => !billedCaptureIds.has(id),
   ).length;
+  const items = captures.data?.items ?? [];
+  const sealedOk = items.filter((i) => i.conformity === "ok").length;
+  const withoutSeal = items.filter(
+    (i) => i.conformity != null && i.conformity !== "ok" && i.conformity !== "em_analise",
+  ).length;
 
   return (
     <div className="space-y-4">
@@ -138,6 +143,19 @@ export function GoHomePage() {
           highlight={approvedWithoutBilling > 0}
         />
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Stat
+          label="Com selo OK (campos e contrato conferidos)"
+          value={captures.isLoading ? "…" : sealedOk}
+          to="ok"
+        />
+        <Stat
+          label="Sem selo OK (ver o que falta)"
+          value={captures.isLoading ? "…" : withoutSeal}
+          to="conferir"
+          highlight={withoutSeal > 0}
+        />
+      </div>
       {approvedWithoutBilling > 0 ? (
         <p className="text-xs text-muted-foreground">
           Guia aprovada só vira dinheiro depois de enviada para o faturamento — abra a guia e use
@@ -171,7 +189,7 @@ function Stat({
 }: {
   label: string;
   value: number | string;
-  to: "analise" | "pendencias" | "aprovadas";
+  to: "analise" | "pendencias" | "aprovadas" | "ok" | "conferir";
   highlight?: boolean;
 }) {
   return (

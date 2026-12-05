@@ -2,6 +2,7 @@
  * Cliente — Portão de Revisão de Regra Contratual (F2-S3).
  */
 import {
+  approveAllPendingContractRulesFn,
   getContractRuleProposalsFn,
   getOperatorContractsForReviewFn,
   reviewContractRuleProposalFn,
@@ -40,4 +41,13 @@ export async function submitContractRuleReview(input: {
     data: input,
   })) as MutationResult<ReviewContractRuleProposalResult>;
   return unwrap<ReviewContractRuleProposalResult>(res);
+}
+
+export async function approveAllPendingContractRules(
+  operatorContractId: string,
+): Promise<{ approved: number; failed: number }> {
+  const res = (await approveAllPendingContractRulesFn({
+    data: { operatorContractId },
+  })) as MutationResult<{ approved: number; failed: number }>;
+  return unwrap<{ approved: number; failed: number }>(res);
 }

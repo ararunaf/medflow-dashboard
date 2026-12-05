@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { FileUp, Loader2 } from "lucide-react";
 import { formatFileSize } from "../utils/file-format";
 import {
-  CONTRACT_CATEGORY_LABELS,
   ingestOperatorContract,
   type ContractIngestionStep,
 } from "../services/contract-ingestion-client";
@@ -18,8 +17,10 @@ function stepText(step: ContractIngestionStep): string {
       return "Enviando o PDF…";
     case "indexing":
       return "Lendo o contrato e indexando por cláusula…";
-    case "extracting":
-      return `Extraindo regras: ${CONTRACT_CATEGORY_LABELS[step.category]} (${step.index + 1}/${step.total})…`;
+    case "studying":
+      return step.chunksTotal
+        ? `A IA está estudando o contrato: ${step.chunksRead} de ${step.chunksTotal} cláusulas lidas…`
+        : "A IA está começando a estudar o contrato…";
     default:
       return "";
   }
@@ -34,7 +35,7 @@ export function ContractUploadPanel({ onIngested }: { onIngested: () => void }) 
   const [error, setError] = useState<string | null>(null);
 
   const running =
-    step?.kind === "uploading" || step?.kind === "indexing" || step?.kind === "extracting";
+    step?.kind === "uploading" || step?.kind === "indexing" || step?.kind === "studying";
   const fileError =
     file && file.type !== "application/pdf"
       ? "Envie o contrato em PDF."
@@ -75,8 +76,9 @@ export function ContractUploadPanel({ onIngested }: { onIngested: () => void }) 
         <FileUp className="h-4 w-4 text-primary" /> Enviar contrato de operadora
       </h2>
       <p className="text-xs text-muted-foreground">
-        O PDF é lido cláusula por cláusula e a IA propõe regras citando o trecho de onde tirou cada
-        uma. Nenhuma regra vale antes da revisão humana.
+        O PDF é lido cláusula por cláusula, inteiro, e a IA propõe regras citando o trecho de onde
+        tirou cada uma e dizendo como a auditoria vai conferi-las na guia. Nenhuma regra vale antes
+        da revisão humana.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -173,9 +175,10 @@ export function ContractUploadPanel({ onIngested }: { onIngested: () => void }) 
         ) : null}
         {step?.kind === "done" ? (
           <p>
-            Contrato indexado: {step.proposals} proposta(s) de regra aguardando revisão.{" "}
-            {step.failedCategories.length > 0
-              ? `Falhou em: ${step.failedCategories.join(", ")}. `
+            A IA leu {step.chunksRead} de {step.chunksTotal} cláusulas: {step.proposals} proposta(s)
+            de regra aguardando revisão.{" "}
+            {step.stoppedAt != null
+              ? "O estudo parou antes do fim — retome pela lista de contratos. "
               : ""}
             <Link
               to="/contratos/revisao/$contractId"

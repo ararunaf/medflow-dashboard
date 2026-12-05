@@ -27,6 +27,7 @@ function toProcessingGuideItem(record: AnalyticsSessionRecord): ProcessingGuideI
     updatedAt: record.updatedAt,
     priorityScore: 0,
     isCritical: record.isCritical,
+    conformity: null,
   };
 }
 

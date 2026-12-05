@@ -1,6 +1,7 @@
 /**
  * Tipos do Centro Operacional de Processamento — MEDICFLOW-PROCESSING-CENTER-01.
  */
+import type { ConformityVerdict } from "../review/conformity";
 import type { CaptureSessionStatus } from "../types";
 import type { RiskLevel } from "../risk/types/risk-assessment";
 import type { ReviewApprovalStatus } from "../review/types";
@@ -46,6 +47,8 @@ export type ProcessingGuideItem = {
   updatedAt: string;
   priorityScore: number;
   isCritical: boolean;
+  /** Selo da guia (OK só com campos e cláusulas do contrato conferidos); null = ainda não avaliado. */
+  conformity: ConformityVerdict | null;
 };
 
 export type ProcessingCenterFilters = {

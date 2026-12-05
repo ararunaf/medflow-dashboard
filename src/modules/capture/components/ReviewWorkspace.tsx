@@ -55,6 +55,7 @@ export function ReviewWorkspace({ sessionId, workspace }: ReviewWorkspaceProps) 
     auditReport,
     contractIntelligenceSummary,
     contractIntelligenceReport,
+    conformity,
     riskAssessmentSummary,
     riskAssessmentReport,
     correctionSummary,
@@ -79,8 +80,8 @@ export function ReviewWorkspace({ sessionId, workspace }: ReviewWorkspaceProps) 
   const [selectedFindingField, setSelectedFindingField] = useState<string | null>(null);
 
   const blockingFindings = useMemo(
-    () => collectBlockingFindings(auditReport, contractIntelligenceReport),
-    [auditReport, contractIntelligenceReport],
+    () => collectBlockingFindings(auditReport, contractIntelligenceReport, conformity),
+    [auditReport, contractIntelligenceReport, conformity],
   );
 
   const findingHighlight = useMemo<ImagePreviewHighlight | null>(() => {

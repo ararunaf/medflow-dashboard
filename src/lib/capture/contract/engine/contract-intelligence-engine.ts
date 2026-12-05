@@ -17,7 +17,23 @@ import {
   enrichFindings,
 } from "./finding-enricher";
 import type { ContractIntelligenceReport } from "../types/contract-intelligence-report";
-import { evaluateContractFieldChecks } from "./contract-field-checks";
+import { evaluateContractRuleChecks } from "./contract-field-checks";
+import { getDefaultContractRegistry } from "../registry/contract-knowledge-registry";
+import {
+  CONTRACT_RULE_CHECK_OUTCOMES,
+  type ContractRuleCheckResult,
+} from "../types/contract-rule-check";
+import type { ContractRuleCheckCounts } from "../types/contract-intelligence-report";
+
+export function countRuleChecks(
+  results: readonly ContractRuleCheckResult[],
+): ContractRuleCheckCounts {
+  const counts = Object.fromEntries(
+    CONTRACT_RULE_CHECK_OUTCOMES.map((o) => [o, 0]),
+  ) as ContractRuleCheckCounts;
+  for (const r of results) counts[r.outcome] += 1;
+  return counts;
+}
 
 export type ContractIntelligenceOptions = ContractKnowledgeEngineOptions & {
   sessionId?: string;
@@ -42,7 +58,15 @@ export class ContractIntelligenceEngine {
     const context = this.knowledgeEngine.buildContext(guide, options);
     // Achados das cláusulas aprovadas que a auditoria genérica não cobre
     // (prazo, campo obrigatório específico da operadora) — campo a campo.
-    const contractFindings = evaluateContractFieldChecks(guide, context.applicableRules, findings);
+    const { findings: contractFindings, results: ruleChecks } = evaluateContractRuleChecks(
+      guide,
+      context.applicableRules,
+      findings,
+    );
+    const ruleSetFingerprint = getDefaultContractRegistry().getApprovedRuleSetFingerprint(
+      context.operator.ansCode,
+      options.tenantId,
+    );
     const enrichedFindings = enrichFindings([...findings, ...contractFindings], context);
 
     const report: ContractIntelligenceReport = {
@@ -54,6 +78,9 @@ export class ContractIntelligenceEngine {
       context,
       appliedRules: context.applicableRules,
       findings: enrichedFindings,
+      ruleChecks,
+      ruleSetFingerprint,
+      operatorAnsCode: context.operator.ansCode,
       summary: {
         totalFindings: findings.length + contractFindings.length,
         contractFindingsCount: contractFindings.length,
@@ -63,6 +90,7 @@ export class ContractIntelligenceEngine {
         averageDenialRisk: computeAverageDenialRisk(enrichedFindings),
         operatorResolved: context.operator.resolved,
         contractResolved: context.contract.resolved,
+        ruleCheckCounts: countRuleChecks(ruleChecks),
       },
     };
 

@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluateContractFieldChecks,
+  evaluateContractRuleChecks,
   parseAttendanceDeadlineDays,
 } from "../../../src/lib/capture/contract/engine/contract-field-checks.ts";
 import { rowToApprovedRule, type ApprovedContractRuleVersionRow } from "../../../src/lib/capture/contract/registry/approved-contract-rule-mapper.ts";
@@ -65,11 +66,11 @@ describe("evaluateContractFieldChecks — prazo", () => {
     assert.match(f!.message, /48 dias.*30 dias/);
   });
 
-  it("perto de vencer → atenção, não bloqueante", () => {
-    const [f] = evaluateContractFieldChecks(guide("guia_sadt", { attendance_date: "2026-09-08" }), rules, [], NOW);
-    assert.equal(f!.severity, "medio");
-    assert.equal(f!.blocking, false);
-    assert.match(f!.message, /vence em 3 dia/);
+  it("perto de vencer → conforme, com aviso na cláusula (não vira achado que trava o OK)", () => {
+    const { findings, results } = evaluateContractRuleChecks(guide("guia_sadt", { attendance_date: "2026-09-08" }), rules, [], NOW);
+    assert.deepEqual(findings, []);
+    assert.equal(results[0]!.outcome, "conforme");
+    assert.match(results[0]!.detail, /vence em 3 dia/);
   });
 
   it("dentro do prazo com folga → nenhum achado", () => {

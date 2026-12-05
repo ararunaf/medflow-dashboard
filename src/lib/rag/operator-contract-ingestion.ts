@@ -9,11 +9,12 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
+import type { Database, Json } from "@/lib/database.types";
 import type { AIProviderPort } from "@/lib/enterprise/ai-provider/ports/ai-provider-port";
 import {
   CONTRACT_CATEGORY_RETRIEVAL_QUERIES,
   extractContractRulesForCategory,
+  studyContractChunks,
   type ContractKnowledgeChunk,
 } from "@/lib/capture/contract/engine/contract-knowledge-agent";
 import type { ContractRuleCategory } from "@/lib/capture/contract/types/contract-rule-proposal";
@@ -257,4 +258,151 @@ export async function extractContractRulesForContractCategory(
     }
   }
   return { chunkCount: chunks.length, proposalCount: proposals.length };
+}
+
+/** Cláusulas lidas por chamada no estudo completo — curto o bastante para uma função serverless. */
+export const CONTRACT_STUDY_BATCH_SIZE = 6;
+
+export type ContractRulesStudy = {
+  chunksTotal: number;
+  chunksRead: number;
+  proposalsAdded: number;
+  startedAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  model: string | null;
+};
+
+export function readContractRulesStudy(metadata: unknown): ContractRulesStudy | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const study = (metadata as Record<string, unknown>).rulesStudy;
+  if (!study || typeof study !== "object") return null;
+  const s = study as Record<string, unknown>;
+  if (typeof s.chunksTotal !== "number" || typeof s.chunksRead !== "number") return null;
+  return {
+    chunksTotal: s.chunksTotal,
+    chunksRead: s.chunksRead,
+    proposalsAdded: typeof s.proposalsAdded === "number" ? s.proposalsAdded : 0,
+    startedAt: typeof s.startedAt === "string" ? s.startedAt : "",
+    updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : "",
+    completedAt: typeof s.completedAt === "string" ? s.completedAt : null,
+    model: typeof s.model === "string" ? s.model : null,
+  };
+}
+
+function proposalKey(category: string, citation: string): string {
+  return `${category}::${citation.replace(/\s+/g, " ").trim().toLowerCase()}`;
+}
+
+/**
+ * Estudo completo do contrato — UM lote de cláusulas por chamada, na ordem
+ * do documento. Quem chama repete com `nextOffset` até vir null: assim a IA
+ * lê o contrato inteiro (não só os trechos mais parecidos com cada
+ * categoria) e o progresso fica gravado em operator_contracts.metadata.
+ * Propostas repetidas (mesma categoria e citação) não são gravadas de novo.
+ */
+export async function studyOperatorContractBatch(
+  client: AdminClient,
+  aiProvider: AIProviderPort,
+  input: { contractId: string; tenantId: string; offset: number; batchSize?: number },
+): Promise<{
+  chunksTotal: number;
+  chunksRead: number;
+  nextOffset: number | null;
+  proposalsAdded: number;
+}> {
+  const batchSize = input.batchSize ?? CONTRACT_STUDY_BATCH_SIZE;
+  const { data: contract, error: contractErr } = await client
+    .from("operator_contracts")
+    .select("id, tenant_id, status, metadata")
+    .eq("id", input.contractId)
+    .eq("tenant_id", input.tenantId)
+    .maybeSingle();
+  if (contractErr) throw new Error(`Falha ao consultar operator_contracts: ${contractErr.message}`);
+  if (!contract) throw new Error(`Contrato não encontrado: ${input.contractId}`);
+  if (contract.status !== "indexed") {
+    throw new Error(`O contrato está com status '${contract.status}' — precisa estar indexado.`);
+  }
+
+  const {
+    data: rows,
+    error,
+    count,
+  } = await client
+    .from("knowledge_embeddings")
+    .select("id, content, metadata, chunk_index", { count: "exact" })
+    .eq("document_id", contract.id)
+    .eq("tenant_id", contract.tenant_id)
+    .order("chunk_index", { ascending: true })
+    .range(input.offset, input.offset + batchSize - 1);
+  if (error) throw new Error(`Falha ao ler as cláusulas do contrato: ${error.message}`);
+  const chunksTotal = count ?? 0;
+
+  const chunks: ContractKnowledgeChunk[] = (rows ?? []).map((row) => {
+    const metadata = (row.metadata ?? {}) as { heading?: string | null };
+    return { id: row.id, heading: metadata.heading ?? null, content: row.content };
+  });
+
+  const proposals = await studyContractChunks(aiProvider, chunks);
+
+  let proposalsAdded = 0;
+  if (proposals.length > 0) {
+    const { data: existing, error: existingErr } = await client
+      .from("contract_rule_proposals")
+      .select("category, citation_excerpt")
+      .eq("operator_contract_id", contract.id);
+    if (existingErr) throw new Error(`Falha ao ler propostas: ${existingErr.message}`);
+    const seen = new Set((existing ?? []).map((p) => proposalKey(p.category, p.citation_excerpt)));
+    const fresh = proposals.filter((p) => {
+      const key = proposalKey(p.category, p.citationExcerpt);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (fresh.length > 0) {
+      const insert = await client.from("contract_rule_proposals").insert(
+        fresh.map((p) => ({
+          id: randomUUID(),
+          tenant_id: contract.tenant_id,
+          operator_contract_id: contract.id,
+          category: p.category,
+          description: p.description,
+          justification: p.justification,
+          citation_heading: p.citationHeading,
+          citation_excerpt: p.citationExcerpt,
+          source_chunk_ids: p.sourceChunkIds,
+          confidence: p.confidence,
+          extraction_model: p.extractionModel,
+          metadata: (p.check ? { check: p.check } : {}) as Json,
+        })),
+      );
+      if (insert.error) throw new Error(`Falha ao gravar propostas: ${insert.error.message}`);
+      proposalsAdded = fresh.length;
+    }
+  }
+
+  const chunksRead = Math.min(chunksTotal, input.offset + chunks.length);
+  const done = chunks.length === 0 || chunksRead >= chunksTotal;
+  const now = new Date().toISOString();
+  const previous = input.offset === 0 ? null : readContractRulesStudy(contract.metadata);
+  const study: ContractRulesStudy = {
+    chunksTotal,
+    chunksRead,
+    proposalsAdded: (previous?.proposalsAdded ?? 0) + proposalsAdded,
+    startedAt: previous?.startedAt || now,
+    updatedAt: now,
+    completedAt: done ? now : null,
+    model: proposals[0]?.extractionModel ?? previous?.model ?? null,
+  };
+  const baseMetadata =
+    contract.metadata && typeof contract.metadata === "object" && !Array.isArray(contract.metadata)
+      ? (contract.metadata as Record<string, Json>)
+      : {};
+  const update = await client
+    .from("operator_contracts")
+    .update({ metadata: { ...baseMetadata, rulesStudy: study } as unknown as Json })
+    .eq("id", contract.id);
+  if (update.error) throw new Error(`Falha ao gravar o progresso: ${update.error.message}`);
+
+  return { chunksTotal, chunksRead, nextOffset: done ? null : chunksRead, proposalsAdded };
 }

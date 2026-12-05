@@ -4,6 +4,7 @@
  */
 import type { TissGuideType } from "../../parser/types/tiss-guide-type";
 import type { AuditSeverity } from "../../audit/types/audit-rule";
+import type { ContractRuleCheck } from "./contract-rule-check";
 
 export type ContractRule = {
   ruleId: string;
@@ -34,6 +35,8 @@ export type ContractRule = {
   origin?: "ai_approved";
   /** Trecho literal da cláusula (só regras ai_approved) — base das verificações por campo. */
   citationExcerpt?: string;
+  /** Como a auditoria confere esta cláusula na guia (só regras ai_approved). */
+  check?: ContractRuleCheck;
 };
 
 export type ContractRegistryVersion = {

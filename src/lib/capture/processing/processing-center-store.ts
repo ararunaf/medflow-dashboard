@@ -6,6 +6,11 @@ import { PermissionError } from "@/lib/domain/operations/errors";
 import { can } from "@/lib/auth/rbac";
 import type { ServiceCtx } from "@/lib/services/operations/types";
 import { parseReviewMetadata } from "../review/review-workspace-service";
+import { effectiveConformityVerdict, readConformitySummary } from "../review/conformity";
+import {
+  getDefaultContractRegistry,
+  refreshContractRules,
+} from "../contract/registry/contract-knowledge-registry";
 import type { CaptureSessionStatus } from "../types";
 import type { RiskLevel } from "../risk/types/risk-assessment";
 import { applyProcessingFilters, countByQueue } from "./filters";
@@ -109,10 +114,27 @@ function extractResponsible(metadata: Record<string, unknown>, createdBy: string
   return lastDecision?.actorProfileId ?? createdBy;
 }
 
+function extractConformity(
+  metadata: Record<string, unknown>,
+  tenantId: string,
+): ProcessingGuideItem["conformity"] {
+  const summary = readConformitySummary(metadata);
+  if (!summary) return null;
+  const contract = metadata.contractIntelligence as Record<string, unknown> | undefined;
+  const ans =
+    summary.operatorAnsCode ??
+    (typeof contract?.operatorAnsCode === "string" ? contract.operatorAnsCode : null);
+  const current = ans
+    ? getDefaultContractRegistry().getApprovedRuleSetFingerprint(ans, tenantId)
+    : null;
+  return effectiveConformityVerdict(summary, current);
+}
+
 function mapSessionToGuideItem(
   row: DbSessionRow,
   filename: string | null,
   nowMs: number,
+  tenantId: string,
 ): ProcessingGuideItem {
   const metadata = row.metadata ?? {};
   const review = parseReviewMetadata(metadata);
@@ -151,6 +173,7 @@ function mapSessionToGuideItem(
     updatedAt: row.updated_at,
     priorityScore,
     isCritical: isCriticalGuide(riskLevel, riskScore),
+    conformity: extractConformity(metadata, tenantId),
   };
 }
 
@@ -187,9 +210,10 @@ async function loadAllProcessingItems(ctx: ServiceCtx): Promise<ProcessingGuideI
     }
   }
 
+  await refreshContractRules().catch(() => undefined);
   const nowMs = Date.now();
   return rows.map((row) =>
-    mapSessionToGuideItem(row, filenameBySession.get(row.id) ?? null, nowMs),
+    mapSessionToGuideItem(row, filenameBySession.get(row.id) ?? null, nowMs, ctx.tenantId),
   );
 }
 

@@ -79,5 +79,8 @@ export function buildContractIntelligenceSummaryFromResult(
     contractResolved: report.summary.contractResolved,
     storagePath,
     enrichmentDurationMs,
+    ...(report.summary.ruleCheckCounts ? { ruleCheckCounts: report.summary.ruleCheckCounts } : {}),
+    ...(report.ruleSetFingerprint ? { ruleSetFingerprint: report.ruleSetFingerprint } : {}),
+    operatorAnsCode: report.operatorAnsCode ?? null,
   };
 }

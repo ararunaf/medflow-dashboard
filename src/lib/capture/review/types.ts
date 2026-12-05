@@ -35,11 +35,15 @@ export type ReviewApprovalDecision = {
   actorProfileId: string;
   /** Achados bloqueantes ("ruleId:campo") aprovados por cima, com justificativa em note. */
   overriddenBlockingFindings?: string[];
+  /** Selo da guia no momento da decisão — "aprovada" sem "ok" = aprovação com ressalva. */
+  conformityVerdict?: string;
 };
 
 export type ReviewWorkspaceMetadata = {
   approvalStatus: ReviewApprovalStatus;
   decisions: ReviewApprovalDecision[];
+  /** Cláusulas de contrato conferidas por uma pessoa nesta guia (ruleId → quem/quando). */
+  ruleConfirmations?: Record<string, { at: string; actorProfileId: string; note?: string }>;
   enteredAt?: string;
   lastUpdatedAt?: string;
 };

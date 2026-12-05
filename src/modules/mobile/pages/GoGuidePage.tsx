@@ -38,10 +38,13 @@ import {
 import { ReviewApprovalPanel } from "@/modules/capture/components/ReviewApprovalPanel";
 import { useReviewWorkspace } from "@/modules/capture/hooks/useReviewWorkspace";
 import { GoCard, GoError, GoLoading, StageBadge } from "../components/GoUi";
+import { ConformityBanner, ContractChecksPanel } from "../components/GoConformity";
+import { can } from "@/lib/auth/rbac";
+import { useRouteContext } from "@tanstack/react-router";
 import { GO_CAPTURES_KEY, GO_OVERVIEW_KEY, useGoOverview } from "../hooks/useGoData";
 import { formatBRL, guideTypeLabel } from "../utils/format";
 
-type Tab = "guia" | "auditoria" | "aprovar" | "faturar";
+type Tab = "guia" | "auditoria" | "contrato" | "aprovar" | "faturar";
 
 const APPROVAL_LABELS: Record<ReviewApprovalStatus, string> = {
   em_revisao: "Em revisão",
@@ -73,6 +76,8 @@ type FindingView = {
 
 export function GoGuidePage({ sessionId }: { sessionId: string }) {
   const ws = useReviewWorkspace(sessionId);
+  const { auth } = useRouteContext({ from: "__root__" });
+  const canConfirmRules = can(auth.profile?.role ?? null, "financial_closing:read");
   const queryClient = useQueryClient();
   const overview = useGoOverview();
   const [tab, setTab] = useState<Tab>("guia");
@@ -90,8 +95,8 @@ export function GoGuidePage({ sessionId }: { sessionId: string }) {
 
   const guide = ws.structuredGuide;
   const blocking = useMemo(
-    () => collectBlockingFindings(ws.auditReport, ws.contractIntelligenceReport),
-    [ws.auditReport, ws.contractIntelligenceReport],
+    () => collectBlockingFindings(ws.auditReport, ws.contractIntelligenceReport, ws.conformity),
+    [ws.auditReport, ws.contractIntelligenceReport, ws.conformity],
   );
 
   const findings = useMemo<FindingView[]>(() => {
@@ -137,6 +142,12 @@ export function GoGuidePage({ sessionId }: { sessionId: string }) {
 
   const billing = overview.data?.guides.find((g) => g.captureSessionId === sessionId) ?? null;
   const approval = ws.snapshot?.review.approvalStatus ?? "em_revisao";
+  const lastDecision = ws.snapshot?.review.decisions.at(-1);
+  const approvedWithReservation =
+    approval === "aprovada" &&
+    lastDecision?.status === "aprovada" &&
+    lastDecision.conformityVerdict != null &&
+    lastDecision.conformityVerdict !== "ok";
   const risk = ws.riskAssessmentReport?.assessment ?? null;
 
   const showOnPhoto = (field: string) => {
@@ -195,6 +206,15 @@ export function GoGuidePage({ sessionId }: { sessionId: string }) {
         </button>
       </div>
 
+      {ws.conformity ? (
+        <ConformityBanner
+          conformity={ws.conformity}
+          busy={ws.conformityBusy}
+          onReaudit={() => void ws.reauditContract()}
+          onOpenContract={() => setTab("contrato")}
+        />
+      ) : null}
+
       {/* Resumo da guia */}
       <GoCard>
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -242,7 +262,10 @@ export function GoGuidePage({ sessionId }: { sessionId: string }) {
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
           <span>
-            Revisão: <strong>{APPROVAL_LABELS[approval]}</strong>
+            Revisão:{" "}
+            <strong>
+              {approvedWithReservation ? "Aprovada com ressalva" : APPROVAL_LABELS[approval]}
+            </strong>
           </span>
           {billing ? (
             <span className="flex items-center gap-2">
@@ -275,11 +298,15 @@ export function GoGuidePage({ sessionId }: { sessionId: string }) {
       </div>
 
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 bg-muted/90 px-4 py-2 backdrop-blur">
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-background p-1 text-xs font-semibold">
+        <div className="grid grid-cols-5 gap-1 rounded-xl bg-background p-1 text-[11px] font-semibold">
           {(
             [
               ["guia", "Guia"],
               ["auditoria", `Auditoria${findings.length ? ` (${findings.length})` : ""}`],
+              [
+                "contrato",
+                `Contrato${ws.conformity?.counts.rulesHumanPending ? ` (${ws.conformity.counts.rulesHumanPending})` : ""}`,
+              ],
               ["aprovar", "Aprovar"],
               ["faturar", "Faturar"],
             ] as const
@@ -346,16 +373,45 @@ export function GoGuidePage({ sessionId }: { sessionId: string }) {
               auditReport={ws.auditReport}
               busy={false}
               onDownloadJson={() => undefined}
-              onStoreUpdated={(store) => ws.setCorrectionStore(store)}
+              onStoreUpdated={(store) => {
+                ws.setCorrectionStore(store);
+                // Correção aceita pode resolver pendência — recalcula o selo no servidor.
+                void ws.refresh();
+              }}
               onError={(m) => ws.setError(m)}
             />
           ) : null}
         </div>
       ) : null}
 
+      {tab === "contrato" ? (
+        ws.conformity ? (
+          <div className="space-y-3">
+            {ws.error ? <GoError message={ws.error} /> : null}
+            <ContractChecksPanel
+              conformity={ws.conformity}
+              busy={ws.conformityBusy}
+              canConfirm={canConfirmRules}
+              onConfirm={(ruleId, confirmed) => void ws.confirmContractRule(ruleId, confirmed)}
+            />
+          </div>
+        ) : (
+          <PipelineNotice state={pipelineState} boxed />
+        )
+      ) : null}
+
       {tab === "aprovar" ? (
         <div className="space-y-3">
           {ws.error ? <GoError message={ws.error} /> : null}
+          {ws.conformity && ws.conformity.verdict !== "ok" ? (
+            <GoCard className="flex items-start gap-2 text-sm">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+              <span>
+                Esta guia está sem o selo OK. Aprovar agora exige justificativa e fica registrado
+                como <strong>aprovação com ressalva</strong> — o selo OK só vem da auditoria.
+              </span>
+            </GoCard>
+          ) : null}
           <ReviewApprovalPanel
             review={ws.snapshot.review}
             blockingFindings={blocking}

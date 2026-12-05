@@ -5,7 +5,7 @@
  */
 import { useEffect, type ReactNode } from "react";
 import { Link, useRouteContext, useRouterState } from "@tanstack/react-router";
-import { Camera, FileStack, Home, Monitor, Send } from "lucide-react";
+import { BookOpenCheck, Camera, FileStack, Home, Monitor, Send } from "lucide-react";
 import { GO_BRANDING, defaultLogoUrl } from "@/lib/assets";
 import { rememberGoApp } from "@/lib/mobile/go-preference";
 import { GoInstallHint } from "./GoInstallHint";
@@ -70,15 +70,18 @@ const NAV = [
   { to: "/m", label: "Início", icon: Home, exact: true },
   { to: "/m/guias", label: "Guias", icon: FileStack, exact: false },
   { to: "/m/envios", label: "Envios", icon: Send, exact: false },
+  { to: "/m/contratos", label: "Contratos", icon: BookOpenCheck, exact: false },
 ] as const;
 
 function GoBottomNav({ pathname }: { pathname: string }) {
   const isActive = (to: string, exact: boolean) =>
     exact ? pathname === to || pathname === `${to}/` : pathname.startsWith(to);
-  const [home, guides, sends] = NAV;
+  const [home, guides, sends, contracts] = NAV;
   const item = (n: (typeof NAV)[number]) => {
     const active =
-      isActive(n.to, n.exact) || (n.to === "/m/guias" && pathname.startsWith("/m/guia/"));
+      isActive(n.to, n.exact) ||
+      (n.to === "/m/guias" && pathname.startsWith("/m/guia/")) ||
+      (n.to === "/m/contratos" && pathname.startsWith("/m/contrato/"));
     const Icon = n.icon;
     return (
       <Link
@@ -115,13 +118,7 @@ function GoBottomNav({ pathname }: { pathname: string }) {
           </Link>
         </div>
         {item(sends)}
-        <a
-          href="/tiss"
-          className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted-foreground"
-        >
-          <Monitor className="h-5 w-5" aria-hidden />
-          Faturamento
-        </a>
+        {item(contracts)}
       </div>
     </nav>
   );

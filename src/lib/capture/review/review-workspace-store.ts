@@ -18,8 +18,21 @@ import {
 import { getCaptureOcrResult } from "../ocr/services/ocr-service";
 import { getCaptureStructuredGuideViaEnterprise } from "../enterprise/process-parser-via-enterprise";
 import type { CaptureSessionStatus, CaptureStatusHistoryEntry } from "../types";
-import { parseReviewMetadata } from "./review-workspace-service";
+import { parseReviewMetadata, stageCompleted } from "./review-workspace-service";
 import { collectBlockingFindings, evaluateApprovalGate } from "./approval-gate";
+import {
+  evaluateGuideConformity,
+  readConformitySummary,
+  toConformitySummary,
+  type GuideConformity,
+} from "./conformity";
+import {
+  getDefaultContractRegistry,
+  refreshContractRules,
+} from "../contract/registry/contract-knowledge-registry";
+import { runCaptureContractViaEnterprise } from "../enterprise/process-contract-via-enterprise";
+import { NotFoundError, PermissionError } from "@/lib/domain/operations/errors";
+import { can } from "@/lib/auth/rbac";
 import type {
   ReviewApprovalStatus,
   ReviewWorkspaceMetadata,
@@ -123,7 +136,65 @@ export type ReviewWorkspaceSnapshot = {
   correctionSummary: JsonObject | null;
   fieldAuditReport: Awaited<ReturnType<typeof getCaptureFieldAuditReportViaEnterprise>> | null;
   fieldAuditSummary: JsonObject | null;
+  /** Selo OK: campos e cláusulas do contrato conferidos (ver conformity.ts). */
+  conformity: GuideConformity;
 };
+
+type ConformitySources = {
+  metadata: JsonObject;
+  review: ReviewWorkspaceMetadata;
+  auditReport: ReviewWorkspaceSnapshot["auditReport"];
+  contractReport: ReviewWorkspaceSnapshot["contractIntelligenceReport"];
+  correctionStore: ReviewWorkspaceSnapshot["correctionStore"];
+};
+
+/** Veredito com as regras de contrato de AGORA (relidas se passou 1 min). */
+async function computeConformity(
+  ctx: ServiceCtx,
+  src: ConformitySources,
+): Promise<GuideConformity> {
+  await refreshContractRules().catch(() => undefined);
+  const operatorAns =
+    src.contractReport?.operatorAnsCode ?? src.contractReport?.context?.operator?.ansCode ?? null;
+  const current = operatorAns
+    ? getDefaultContractRegistry().getApprovedRuleSetFingerprint(operatorAns, ctx.tenantId)
+    : null;
+  return evaluateGuideConformity({
+    auditDone: stageCompleted(src.metadata, "audit"),
+    contractDone: stageCompleted(src.metadata, "contractIntelligence"),
+    auditFindings: src.auditReport?.findings ?? null,
+    contractReport: src.contractReport,
+    corrections: src.correctionStore?.proposals ?? null,
+    ruleConfirmations: src.review.ruleConfirmations ?? {},
+    currentRuleSetFingerprint: current,
+  });
+}
+
+/** Grava metadata.conformity só quando o veredito/contagens mudam (listas leem daqui). */
+async function persistConformityIfChanged(
+  ctx: ServiceCtx,
+  sessionId: string,
+  metadata: JsonObject,
+  conformity: GuideConformity,
+): Promise<JsonObject> {
+  const next = toConformitySummary(conformity);
+  const prev = readConformitySummary(metadata);
+  const same =
+    prev &&
+    prev.verdict === next.verdict &&
+    prev.ruleSetFingerprint === next.ruleSetFingerprint &&
+    JSON.stringify(prev.counts) === JSON.stringify(next.counts);
+  if (same) return metadata;
+  const updated = { ...metadata, conformity: next as unknown as Json } as JsonObject;
+  const { error } = await ctx.client
+    .from("capture_sessions")
+    .update({ metadata: updated as Json, updated_by: ctx.actorProfileId })
+    .eq("tenant_id", ctx.tenantId)
+    .eq("id", sessionId)
+    .is("deleted_at", null);
+  if (error) throw error;
+  return updated;
+}
 
 export async function getReviewWorkspaceSnapshot(
   ctx: ServiceCtx,
@@ -194,10 +265,24 @@ export async function getReviewWorkspaceSnapshot(
     /* Field Audit Agent ainda indisponível */
   }
 
+  const conformity = await computeConformity(ctx, {
+    metadata: status.metadata,
+    review,
+    auditReport,
+    contractReport: contractIntelligenceReport,
+    correctionStore,
+  });
+  let metadataOut = status.metadata;
+  try {
+    metadataOut = await persistConformityIfChanged(ctx, sessionId, status.metadata, conformity);
+  } catch {
+    /* só leitura (ex.: perfil sem escrita) — o veredito continua calculado na hora */
+  }
+
   return {
     sessionId,
     sessionStatus: status.status,
-    metadata: status.metadata,
+    metadata: metadataOut,
     review,
     statusHistory: detail.statusHistory,
     file: doc
@@ -223,6 +308,7 @@ export async function getReviewWorkspaceSnapshot(
     correctionSummary: (status.metadata.correction as JsonObject | undefined) ?? null,
     fieldAuditReport,
     fieldAuditSummary: (status.metadata.fieldAudit as JsonObject | undefined) ?? null,
+    conformity,
   };
 }
 
@@ -237,18 +323,31 @@ export async function setReviewApprovalDecision(
   // Portão de aprovação: achado bloqueante (auditoria ou cláusula de
   // contrato) só é sobreposto com justificativa registrada.
   let overriddenBlockingFindings: string[] = [];
+  let conformityVerdict: GuideConformity["verdict"] | undefined;
   if (input.status === "aprovada") {
-    const [auditReport, contractReport] = await Promise.all([
+    const [auditReport, contractReport, correctionStore, current] = await Promise.all([
       getCaptureAuditReportViaEnterprise(ctx, input.sessionId),
       getCaptureContractIntelligenceReportViaEnterprise(ctx, input.sessionId),
+      getCaptureCorrectionProposalsViaEnterprise(ctx, input.sessionId).catch(() => null),
+      getCaptureSessionStatus(ctx, input.sessionId),
     ]);
+    const conformity = await computeConformity(ctx, {
+      metadata: current.metadata,
+      review: parseReviewMetadata(current.metadata),
+      auditReport,
+      contractReport,
+      correctionStore,
+    });
+    conformityVerdict = conformity.verdict;
     const gate = evaluateApprovalGate(
       input.status,
-      collectBlockingFindings(auditReport, contractReport),
+      collectBlockingFindings(auditReport, contractReport, conformity),
       input.note,
     );
     if (!gate.allowed) {
-      throw new ValidationError(gate.reason, { blocking: gate.blocking.map((b) => b.key).join(", ") });
+      throw new ValidationError(gate.reason, {
+        blocking: gate.blocking.map((b) => b.key).join(", "),
+      });
     }
     overriddenBlockingFindings = gate.overriddenBlockingFindings;
   }
@@ -266,6 +365,7 @@ export async function setReviewApprovalDecision(
     at: now,
     actorProfileId: ctx.actorProfileId,
     ...(overriddenBlockingFindings.length ? { overriddenBlockingFindings } : {}),
+    ...(conformityVerdict ? { conformityVerdict } : {}),
   };
 
   const review: ReviewWorkspaceMetadata = {
@@ -294,4 +394,79 @@ export async function setReviewApprovalDecision(
   }
 
   return { review, sessionStatus };
+}
+
+function assertCanConfirmRules(ctx: ServiceCtx): void {
+  if (!can(ctx.role, "financial_closing:read")) {
+    throw new PermissionError("Sem permissão para conferir cláusulas de contrato na guia.");
+  }
+}
+
+/**
+ * Conferência humana de uma cláusula na guia (as que a auditoria não
+ * confere sozinha). `confirmed=false` desfaz. Recalcula e grava o veredito.
+ */
+export async function setContractRuleConfirmation(
+  ctx: ServiceCtx,
+  input: { sessionId: string; ruleId: string; confirmed: boolean; note?: string },
+): Promise<GuideConformity> {
+  assertCanConfirmRules(ctx);
+  const snapshot = await getReviewWorkspaceSnapshot(ctx, input.sessionId);
+  const check = snapshot.conformity.ruleChecks.find((r) => r.ruleId === input.ruleId);
+  if (!check) throw new NotFoundError("Cláusula do contrato nesta guia", input.ruleId);
+  if (check.outcome !== "verificacao_humana") {
+    throw new ValidationError(
+      "Esta cláusula é conferida pela auditoria, não por confirmação manual.",
+      {
+        ruleId: input.ruleId,
+      },
+    );
+  }
+
+  const confirmations = { ...(snapshot.review.ruleConfirmations ?? {}) };
+  if (input.confirmed) {
+    confirmations[input.ruleId] = {
+      at: new Date().toISOString(),
+      actorProfileId: ctx.actorProfileId,
+      ...(input.note ? { note: input.note.slice(0, 500) } : {}),
+    };
+  } else {
+    delete confirmations[input.ruleId];
+  }
+  const review: ReviewWorkspaceMetadata = {
+    ...snapshot.review,
+    ruleConfirmations: confirmations,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+  await persistReviewMetadata(ctx, input.sessionId, snapshot.metadata, review);
+
+  const conformity = await computeConformity(ctx, {
+    metadata: snapshot.metadata,
+    review,
+    auditReport: snapshot.auditReport,
+    contractReport: snapshot.contractIntelligenceReport,
+    correctionStore: snapshot.correctionStore,
+  });
+  await persistConformityIfChanged(
+    ctx,
+    input.sessionId,
+    { ...snapshot.metadata, review: review as unknown as Json } as JsonObject,
+    conformity,
+  );
+  return conformity;
+}
+
+/**
+ * Reaudita a guia contra as regras de contrato ATUAIS (relidas na hora):
+ * refaz a conferência cláusula a cláusula sem repetir OCR/leitura.
+ */
+export async function reauditGuideContract(
+  ctx: ServiceCtx,
+  sessionId: string,
+): Promise<GuideConformity> {
+  assertCanConfirmRules(ctx);
+  await refreshContractRules({ force: true });
+  await runCaptureContractViaEnterprise(ctx, sessionId);
+  const snapshot = await getReviewWorkspaceSnapshot(ctx, sessionId);
+  return snapshot.conformity;
 }

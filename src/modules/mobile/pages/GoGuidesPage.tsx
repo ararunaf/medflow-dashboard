@@ -9,10 +9,13 @@ import type { ProcessingGuideItem } from "@/lib/capture/processing";
 import type { GoGuideSummary } from "@/lib/mobile/go-overview";
 import { useGoCaptures, useGoOverview } from "../hooks/useGoData";
 import { GoCard, GoError, GoLoading, QueueBadge, RiskText, StageBadge } from "../components/GoUi";
+import { ConformitySeal } from "../components/GoConformity";
 import { formatBRL, formatDate, formatDateTime, guideTypeLabel } from "../utils/format";
 
 export const GO_GUIDE_FILTERS = [
   "todas",
+  "ok",
+  "conferir",
   "analise",
   "pendencias",
   "aprovadas",
@@ -24,6 +27,8 @@ export type GoGuideFilter = (typeof GO_GUIDE_FILTERS)[number];
 
 const FILTER_LABELS: Record<GoGuideFilter, string> = {
   todas: "Todas",
+  ok: "Selo OK",
+  conferir: "Sem selo OK",
   analise: "Em leitura",
   pendencias: "Pendências",
   aprovadas: "Aprovadas s/ faturar",
@@ -45,6 +50,14 @@ function matches(row: Row, filter: GoGuideFilter): boolean {
   switch (filter) {
     case "todas":
       return true;
+    case "ok":
+      return row.capture?.conformity === "ok";
+    case "conferir":
+      return (
+        row.capture?.conformity != null &&
+        row.capture.conformity !== "ok" &&
+        row.capture.conformity !== "em_analise"
+      );
     case "analise":
       return q === "ocr_pendente" || q === "parser" || q === "auditoria";
     case "pendencias":
@@ -184,6 +197,7 @@ function GuideRow({ row }: { row: Row }) {
           ) : capture ? (
             <QueueBadge queue={capture.queue} />
           ) : null}
+          {capture?.conformity ? <ConformitySeal verdict={capture.conformity} /> : null}
           {!billing && capture ? <RiskText level={capture.riskLevel} /> : null}
         </div>
       </div>

@@ -38,6 +38,7 @@ import { Route as LoginEsqueciSenhaRouteImport } from './routes/login.esqueci-se
 import { Route as LoginRedefinirSenhaRouteImport } from './routes/login.redefinir-senha'
 import { Route as MIndexRouteImport } from './routes/m.index'
 import { Route as MCapturarRouteImport } from './routes/m.capturar'
+import { Route as MContratosRouteImport } from './routes/m.contratos'
 import { Route as MEnviosRouteImport } from './routes/m.envios'
 import { Route as MGuiasRouteImport } from './routes/m.guias'
 import { Route as PlantoesShiftIdRouteImport } from './routes/plantoes.$shiftId'
@@ -45,6 +46,7 @@ import { Route as ApiCaptureProcessBatchRouteImport } from './routes/api.capture
 import { Route as ApiCaptureReportDownloadRouteImport } from './routes/api.capture.report-download'
 import { Route as CapturaRevisaoSessionIdRouteImport } from './routes/captura/revisao.$sessionId'
 import { Route as ContratosRevisaoContractIdRouteImport } from './routes/contratos/revisao.$contractId'
+import { Route as MContratoContractIdRouteImport } from './routes/m.contrato.$contractId'
 import { Route as MGuiaSessionIdRouteImport } from './routes/m.guia.$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -196,6 +198,11 @@ const MCapturarRoute = MCapturarRouteImport.update({
   path: '/capturar',
   getParentRoute: () => MRoute,
 } as any)
+const MContratosRoute = MContratosRouteImport.update({
+  id: '/contratos',
+  path: '/contratos',
+  getParentRoute: () => MRoute,
+} as any)
 const MEnviosRoute = MEnviosRouteImport.update({
   id: '/envios',
   path: '/envios',
@@ -233,6 +240,11 @@ const ContratosRevisaoContractIdRoute =
     path: '/revisao/$contractId',
     getParentRoute: () => ContratosRoute,
   } as any)
+const MContratoContractIdRoute = MContratoContractIdRouteImport.update({
+  id: '/contrato/$contractId',
+  path: '/contrato/$contractId',
+  getParentRoute: () => MRoute,
+} as any)
 const MGuiaSessionIdRoute = MGuiaSessionIdRouteImport.update({
   id: '/guia/$sessionId',
   path: '/guia/$sessionId',
@@ -268,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/login/esqueci-senha': typeof LoginEsqueciSenhaRoute
   '/login/redefinir-senha': typeof LoginRedefinirSenhaRoute
   '/m/capturar': typeof MCapturarRoute
+  '/m/contratos': typeof MContratosRoute
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
@@ -276,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
+  '/m/contrato/$contractId': typeof MContratoContractIdRoute
   '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
 }
 export interface FileRoutesByTo {
@@ -306,6 +320,7 @@ export interface FileRoutesByTo {
   '/login/esqueci-senha': typeof LoginEsqueciSenhaRoute
   '/login/redefinir-senha': typeof LoginRedefinirSenhaRoute
   '/m/capturar': typeof MCapturarRoute
+  '/m/contratos': typeof MContratosRoute
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
@@ -314,6 +329,7 @@ export interface FileRoutesByTo {
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
+  '/m/contrato/$contractId': typeof MContratoContractIdRoute
   '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
 }
 export interface FileRoutesById {
@@ -346,6 +362,7 @@ export interface FileRoutesById {
   '/login/esqueci-senha': typeof LoginEsqueciSenhaRoute
   '/login/redefinir-senha': typeof LoginRedefinirSenhaRoute
   '/m/capturar': typeof MCapturarRoute
+  '/m/contratos': typeof MContratosRoute
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
@@ -354,6 +371,7 @@ export interface FileRoutesById {
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
+  '/m/contrato/$contractId': typeof MContratoContractIdRoute
   '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
 }
 export interface FileRouteTypes {
@@ -387,6 +405,7 @@ export interface FileRouteTypes {
     | '/login/esqueci-senha'
     | '/login/redefinir-senha'
     | '/m/capturar'
+    | '/m/contratos'
     | '/m/envios'
     | '/m/guias'
     | '/plantoes/$shiftId'
@@ -395,6 +414,7 @@ export interface FileRouteTypes {
     | '/api/capture/report-download'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
+    | '/m/contrato/$contractId'
     | '/m/guia/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -425,6 +445,7 @@ export interface FileRouteTypes {
     | '/login/esqueci-senha'
     | '/login/redefinir-senha'
     | '/m/capturar'
+    | '/m/contratos'
     | '/m/envios'
     | '/m/guias'
     | '/plantoes/$shiftId'
@@ -433,6 +454,7 @@ export interface FileRouteTypes {
     | '/api/capture/report-download'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
+    | '/m/contrato/$contractId'
     | '/m/guia/$sessionId'
   id:
     | '__root__'
@@ -464,6 +486,7 @@ export interface FileRouteTypes {
     | '/login/esqueci-senha'
     | '/login/redefinir-senha'
     | '/m/capturar'
+    | '/m/contratos'
     | '/m/envios'
     | '/m/guias'
     | '/plantoes/$shiftId'
@@ -472,6 +495,7 @@ export interface FileRouteTypes {
     | '/api/capture/report-download'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
+    | '/m/contrato/$contractId'
     | '/m/guia/$sessionId'
   fileRoutesById: FileRoutesById
 }
@@ -706,6 +730,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MCapturarRouteImport
       parentRoute: typeof MRoute
     }
+    '/m/contratos': {
+      id: '/m/contratos'
+      path: '/contratos'
+      fullPath: '/m/contratos'
+      preLoaderRoute: typeof MContratosRouteImport
+      parentRoute: typeof MRoute
+    }
     '/m/envios': {
       id: '/m/envios'
       path: '/envios'
@@ -754,6 +785,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/contratos/revisao/$contractId'
       preLoaderRoute: typeof ContratosRevisaoContractIdRouteImport
       parentRoute: typeof ContratosRoute
+    }
+    '/m/contrato/$contractId': {
+      id: '/m/contrato/$contractId'
+      path: '/contrato/$contractId'
+      fullPath: '/m/contrato/$contractId'
+      preLoaderRoute: typeof MContratoContractIdRouteImport
+      parentRoute: typeof MRoute
     }
     '/m/guia/$sessionId': {
       id: '/m/guia/$sessionId'
@@ -820,17 +858,21 @@ const LoginRouteWithChildren = LoginRoute._addFileChildren(LoginRouteChildren)
 
 interface MRouteChildren {
   MCapturarRoute: typeof MCapturarRoute
+  MContratosRoute: typeof MContratosRoute
   MEnviosRoute: typeof MEnviosRoute
   MGuiasRoute: typeof MGuiasRoute
   MIndexRoute: typeof MIndexRoute
+  MContratoContractIdRoute: typeof MContratoContractIdRoute
   MGuiaSessionIdRoute: typeof MGuiaSessionIdRoute
 }
 
 const MRouteChildren: MRouteChildren = {
   MCapturarRoute: MCapturarRoute,
+  MContratosRoute: MContratosRoute,
   MEnviosRoute: MEnviosRoute,
   MGuiasRoute: MGuiasRoute,
   MIndexRoute: MIndexRoute,
+  MContratoContractIdRoute: MContratoContractIdRoute,
   MGuiaSessionIdRoute: MGuiaSessionIdRoute,
 }
 

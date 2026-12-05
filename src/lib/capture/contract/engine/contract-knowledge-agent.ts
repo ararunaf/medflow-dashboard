@@ -16,6 +16,7 @@ import {
   type ContractRuleCategory,
   type ContractRuleProposal,
 } from "../types/contract-rule-proposal";
+import { AUTO_CHECKABLE_FIELDS, sanitizeContractRuleCheck } from "./contract-rule-check-spec";
 
 export type ContractKnowledgeChunk = {
   id: string;
@@ -26,18 +27,22 @@ export type ContractKnowledgeChunk = {
 const CATEGORY_LABELS: Record<ContractRuleCategory, string> = {
   cobertura: "Cobertura — quais procedimentos, exames ou internações o contrato cobre ou exclui",
   preco: "Preço e tabela de valores — reajuste, tabela de referência, forma de pagamento",
-  pre_autorizacao: "Pré-autorização — quais procedimentos exigem autorização prévia e como solicitar",
+  pre_autorizacao:
+    "Pré-autorização — quais procedimentos exigem autorização prévia e como solicitar",
   prazo: "Prazos — carência, prazo de faturamento, prazo de recurso de glosa",
-  campo_obrigatorio: "Campos obrigatórios — dados que a guia TISS precisa conter para este contrato",
+  campo_obrigatorio:
+    "Campos obrigatórios — dados que a guia TISS precisa conter para este contrato",
 };
 
 /** Query em linguagem natural para a busca vetorial (RAG) de cada categoria — usado por quem chama esta engine para recuperar os chunks certos antes de invocar a extração. */
 export const CONTRACT_CATEGORY_RETRIEVAL_QUERIES: Record<ContractRuleCategory, string> = {
   cobertura: "cobertura de procedimentos, exames, consultas e internações; exclusões de cobertura",
   preco: "tabela de preços, valores de procedimentos, reajuste anual, forma de pagamento",
-  pre_autorizacao: "procedimentos que exigem autorização prévia, senha de autorização, prazo de solicitação",
+  pre_autorizacao:
+    "procedimentos que exigem autorização prévia, senha de autorização, prazo de solicitação",
   prazo: "prazo de carência, prazo de faturamento, prazo para recurso de glosa",
-  campo_obrigatorio: "campos obrigatórios na guia TISS, dados exigidos do beneficiário ou do prestador",
+  campo_obrigatorio:
+    "campos obrigatórios na guia TISS, dados exigidos do beneficiário ou do prestador",
 };
 
 export function buildContractExtractionMessages(
@@ -121,7 +126,9 @@ export function parseContractExtractionResponse(
     // Texto extraído de PDF preserva as quebras de linha do layout; a citação
     // continua tendo de ser literal, mas sem depender de espaços/quebras.
     const normalizedCitation = collapseWhitespace(citation);
-    const sourceChunk = chunks.find((c) => collapseWhitespace(c.content).includes(normalizedCitation));
+    const sourceChunk = chunks.find((c) =>
+      collapseWhitespace(c.content).includes(normalizedCitation),
+    );
     if (!sourceChunk) {
       // Anti-alucinação: descarta qualquer regra cuja citação não seja uma
       // cópia literal de um trecho realmente fornecido ao modelo.
@@ -158,7 +165,12 @@ export async function extractContractRulesForCategory(
     messages,
   });
   if (!response.ok || !response.content) return [];
-  return parseContractExtractionResponse(response.content, category, chunks, response.model ?? "unknown");
+  return parseContractExtractionResponse(
+    response.content,
+    category,
+    chunks,
+    response.model ?? "unknown",
+  );
 }
 
 /**
@@ -171,8 +183,117 @@ export async function extractAllContractRuleCategories(
 ): Promise<ContractRuleProposal[]> {
   const results: ContractRuleProposal[] = [];
   for (const category of CONTRACT_RULE_CATEGORIES) {
-    const proposals = await extractContractRulesForCategory(port, category, chunksByCategory[category] ?? []);
+    const proposals = await extractContractRulesForCategory(
+      port,
+      category,
+      chunksByCategory[category] ?? [],
+    );
     results.push(...proposals);
   }
   return results;
+}
+
+// ---------------------------------------------------------------------------
+// Estudo completo do contrato (MedicFlow Go): a IA lê TODAS as cláusulas, em
+// lotes, e devolve cada regra com a categoria e COMO a auditoria pode
+// conferi-la na guia. Mesmas travas: citação literal conferida aqui, e os
+// parâmetros da verificação precisam estar no texto (sanitizeContractRuleCheck).
+// ---------------------------------------------------------------------------
+
+const CHECK_FIELD_CODES = AUTO_CHECKABLE_FIELDS.join(", ");
+
+export function buildContractStudyMessages(
+  chunks: readonly ContractKnowledgeChunk[],
+): Array<{ role: "system" | "user"; content: string }> {
+  const context = chunks
+    .map((c, i) => `[trecho ${i + 1}]${c.heading ? ` (${c.heading})` : ""}\n${c.content}`)
+    .join("\n\n");
+  const categories = CONTRACT_RULE_CATEGORIES.map((c) => `"${c}" = ${CATEGORY_LABELS[c]}`).join(
+    "; ",
+  );
+
+  return [
+    {
+      role: "system",
+      content:
+        "Você é auditor de faturamento TISS de uma cooperativa médica brasileira e está estudando o contrato " +
+        "de uma operadora de saúde para configurar a auditoria automática das guias. Leia TODOS os trechos e " +
+        "extraia TODA regra que possa levar a glosa ou que a guia precise cumprir. Responda APENAS com JSON no " +
+        'formato { "rules": [ { "category": string, "description": string, "justification": string, ' +
+        '"citationHeading": string|null, "citationExcerpt": string, "confidence": number, "check": object } ] }.\n' +
+        `category é uma destas: ${categories}.\n` +
+        "citationExcerpt DEVE ser cópia literal (sem alterar uma palavra) de um trecho fornecido — nunca paráfrase. " +
+        'Nunca proponha regra que não esteja explicitamente no texto. Sem regras nos trechos: { "rules": [] }.\n' +
+        "check diz como conferir a regra na guia, em um destes formatos:\n" +
+        `- { "kind": "required_fields", "fields": [códigos] } — campos obrigatórios. Códigos válidos: ${CHECK_FIELD_CODES}, beneficiary_signature, professional_signature;\n` +
+        '- { "kind": "submission_deadline", "days": N, "businessDays": boolean } — prazo para apresentar a guia contado da data do atendimento;\n' +
+        '- { "kind": "requires_authorization", "procedureCodes": ["8 dígitos"] } — exige senha de autorização (lista vazia = qualquer procedimento);\n' +
+        '- { "kind": "excluded_procedures", "procedureCodes": ["8 dígitos"] } — procedimentos sem cobertura;\n' +
+        '- { "kind": "max_procedure_value", "procedureCode": "8 dígitos", "maxValue": número em reais } — valor contratado do procedimento;\n' +
+        '- { "kind": "manual", "humanCheckNote": "o que conferir" } — quando não der para conferir com os dados da guia.\n' +
+        'Opcional em qualquer formato: "guideTypes": ["guia_consulta"|"guia_sadt"|"guia_honorario"] quando a cláusula vale só para esses tipos. ' +
+        "Use só números, códigos e valores que estejam escritos na cláusula, e escolha um citationExcerpt que CONTENHA " +
+        "esses números/códigos/valores (o revisor confere a regra pela citação). Na dúvida, use manual.",
+    },
+    {
+      role: "user",
+      content:
+        `Trechos do contrato (cite ipsis litteris no campo citationExcerpt):\n\n${context}\n\n` +
+        "Extraia todas as regras destes trechos no formato JSON pedido.",
+    },
+  ];
+}
+
+type RawStudyRule = RawProposal & { category?: unknown; check?: unknown };
+
+export function parseContractStudyResponse(
+  raw: string,
+  chunks: readonly ContractKnowledgeChunk[],
+  extractionModel: string,
+): ContractRuleProposal[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed) && parsed && typeof parsed === "object") {
+    parsed = Object.values(parsed as Record<string, unknown>).find(Array.isArray) ?? null;
+  }
+  if (!Array.isArray(parsed)) return [];
+
+  const out: ContractRuleProposal[] = [];
+  for (const item of parsed as RawStudyRule[]) {
+    const category = item?.category;
+    if (!(CONTRACT_RULE_CATEGORIES as readonly unknown[]).includes(category)) continue;
+    // Reaproveita a validação e a conferência literal da citação.
+    const [proposal] = parseContractExtractionResponse(
+      JSON.stringify([item]),
+      category as ContractRuleCategory,
+      chunks,
+      extractionModel,
+    );
+    if (!proposal) continue;
+    out.push({
+      ...proposal,
+      check: sanitizeContractRuleCheck(item.check, proposal.citationExcerpt),
+    });
+  }
+  return out;
+}
+
+export async function studyContractChunks(
+  port: AIProviderPort,
+  chunks: readonly ContractKnowledgeChunk[],
+): Promise<ContractRuleProposal[]> {
+  if (chunks.length === 0) return [];
+  const response = await port.invoke({
+    capability: "structured-output",
+    responseFormat: "json",
+    messages: buildContractStudyMessages(chunks),
+  });
+  if (!response.ok || !response.content) {
+    throw new Error(response.message ?? "A IA não respondeu ao estudo do contrato.");
+  }
+  return parseContractStudyResponse(response.content, chunks, response.model ?? "unknown");
 }

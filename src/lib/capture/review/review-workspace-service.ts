@@ -35,15 +35,21 @@ export function parseReviewMetadata(
     ? (review.decisions as ReviewWorkspaceMetadata["decisions"])
     : [];
 
+  const confirmations =
+    review.ruleConfirmations && typeof review.ruleConfirmations === "object"
+      ? (review.ruleConfirmations as NonNullable<ReviewWorkspaceMetadata["ruleConfirmations"]>)
+      : undefined;
+
   return {
     approvalStatus,
     decisions,
+    ...(confirmations ? { ruleConfirmations: confirmations } : {}),
     enteredAt: typeof review.enteredAt === "string" ? review.enteredAt : undefined,
     lastUpdatedAt: typeof review.lastUpdatedAt === "string" ? review.lastUpdatedAt : undefined,
   };
 }
 
-function stageCompleted(metadata: Record<string, unknown>, key: string): boolean {
+export function stageCompleted(metadata: Record<string, unknown>, key: string): boolean {
   const stage = metadata[key];
   if (!stage || typeof stage !== "object") return false;
   return (stage as Record<string, unknown>).status === "completed";

@@ -15,6 +15,10 @@ import {
   setReviewApprovalViaEnterprise,
 } from "../enterprise/process-review-via-enterprise";
 import type { ReviewApprovalStatus } from "../review/types";
+import {
+  reauditGuideContract,
+  setContractRuleConfirmation,
+} from "../review/review-workspace-store";
 
 function parseSessionId(raw: unknown): { sessionId: string } {
   return {
@@ -47,4 +51,26 @@ export const setReviewApprovalFn = createServerFn({ method: "POST" })
   .inputValidator(parseApprovalInput)
   .handler(async ({ data }) => {
     return runMutation((ctx) => setReviewApprovalViaEnterprise(ctx, data));
+  });
+
+/** Conferência humana de uma cláusula de contrato nesta guia (selo OK). */
+export const setContractRuleConfirmationFn = createServerFn({ method: "POST" })
+  .inputValidator((raw: unknown) => {
+    const obj = requireObject(raw);
+    return {
+      sessionId: requireString(obj.sessionId, "sessionId"),
+      ruleId: requireString(obj.ruleId, "ruleId"),
+      confirmed: obj.confirmed !== false,
+      note: optionalString(obj.note, "note"),
+    };
+  })
+  .handler(async ({ data }) => {
+    return runMutation((ctx) => setContractRuleConfirmation(ctx, data));
+  });
+
+/** Refaz a conferência do contrato com as regras aprovadas de agora. */
+export const reauditGuideContractFn = createServerFn({ method: "POST" })
+  .inputValidator(parseSessionId)
+  .handler(async ({ data }) => {
+    return runMutation((ctx) => reauditGuideContract(ctx, data.sessionId));
   });

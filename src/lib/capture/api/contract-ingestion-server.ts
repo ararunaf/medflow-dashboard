@@ -22,6 +22,7 @@ import {
   findIndexedContractByChecksum,
   indexOperatorContract,
   operatorContractStoragePath,
+  studyOperatorContractBatch,
 } from "@/lib/rag/operator-contract-ingestion";
 import { requireObject, requireString, runMutation } from "@/lib/server/fn-helpers";
 import { getAdminSupabase } from "@/lib/server/supabase-admin";
@@ -189,6 +190,30 @@ export const extractOperatorContractRulesFn = createServerFn({ method: "POST" })
         requireAdmin(),
         createAIProviderFactory().create({ provider: "openai" }),
         { contractId: data.contractId, tenantId: ctx.tenantId, category: data.category },
+      );
+    });
+  });
+
+/**
+ * Estudo completo do contrato pela IA: um lote de cláusulas por chamada.
+ * O navegador repete com `nextOffset` até vir null.
+ */
+export const studyOperatorContractFn = createServerFn({ method: "POST" })
+  .inputValidator((raw: unknown) => {
+    const obj = requireObject(raw);
+    const offset = Number(obj.offset ?? 0);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 100_000) {
+      throw new ValidationError("offset inválido.", { field: "offset" });
+    }
+    return { contractId: requireContractId(obj.contractId), offset };
+  })
+  .handler(async ({ data }) => {
+    return runMutation(async (ctx) => {
+      assertCanIngest(ctx);
+      return studyOperatorContractBatch(
+        requireAdmin(),
+        createAIProviderFactory().create({ provider: "openai" }),
+        { contractId: data.contractId, tenantId: ctx.tenantId, offset: data.offset },
       );
     });
   });
