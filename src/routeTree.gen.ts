@@ -21,6 +21,7 @@ import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as InstituicaoRouteImport } from './routes/instituicao'
 import { Route as LancamentoRouteImport } from './routes/lancamento'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MRouteImport } from './routes/m'
 import { Route as OperacaoRouteImport } from './routes/operacao'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as PilotoRouteImport } from './routes/piloto'
@@ -35,11 +36,16 @@ import { Route as FinanceiroFechamentoOperacionalRouteImport } from './routes/fi
 import { Route as FinanceiroGruposDeTrabalhoRouteImport } from './routes/financeiro.grupos-de-trabalho'
 import { Route as LoginEsqueciSenhaRouteImport } from './routes/login.esqueci-senha'
 import { Route as LoginRedefinirSenhaRouteImport } from './routes/login.redefinir-senha'
+import { Route as MIndexRouteImport } from './routes/m.index'
+import { Route as MCapturarRouteImport } from './routes/m.capturar'
+import { Route as MEnviosRouteImport } from './routes/m.envios'
+import { Route as MGuiasRouteImport } from './routes/m.guias'
 import { Route as PlantoesShiftIdRouteImport } from './routes/plantoes.$shiftId'
 import { Route as ApiCaptureProcessBatchRouteImport } from './routes/api.capture.process-batch'
 import { Route as ApiCaptureReportDownloadRouteImport } from './routes/api.capture.report-download'
 import { Route as CapturaRevisaoSessionIdRouteImport } from './routes/captura/revisao.$sessionId'
 import { Route as ContratosRevisaoContractIdRouteImport } from './routes/contratos/revisao.$contractId'
+import { Route as MGuiaSessionIdRouteImport } from './routes/m.guia.$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -99,6 +105,11 @@ const LancamentoRoute = LancamentoRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MRoute = MRouteImport.update({
+  id: '/m',
+  path: '/m',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OperacaoRoute = OperacaoRouteImport.update({
@@ -175,6 +186,26 @@ const LoginRedefinirSenhaRoute = LoginRedefinirSenhaRouteImport.update({
   path: '/redefinir-senha',
   getParentRoute: () => LoginRoute,
 } as any)
+const MIndexRoute = MIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MRoute,
+} as any)
+const MCapturarRoute = MCapturarRouteImport.update({
+  id: '/capturar',
+  path: '/capturar',
+  getParentRoute: () => MRoute,
+} as any)
+const MEnviosRoute = MEnviosRouteImport.update({
+  id: '/envios',
+  path: '/envios',
+  getParentRoute: () => MRoute,
+} as any)
+const MGuiasRoute = MGuiasRouteImport.update({
+  id: '/guias',
+  path: '/guias',
+  getParentRoute: () => MRoute,
+} as any)
 const PlantoesShiftIdRoute = PlantoesShiftIdRouteImport.update({
   id: '/$shiftId',
   path: '/$shiftId',
@@ -202,6 +233,11 @@ const ContratosRevisaoContractIdRoute =
     path: '/revisao/$contractId',
     getParentRoute: () => ContratosRoute,
   } as any)
+const MGuiaSessionIdRoute = MGuiaSessionIdRouteImport.update({
+  id: '/guia/$sessionId',
+  path: '/guia/$sessionId',
+  getParentRoute: () => MRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -216,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/instituicao': typeof InstituicaoRoute
   '/lancamento': typeof LancamentoRoute
   '/login': typeof LoginRouteWithChildren
+  '/m': typeof MRouteWithChildren
   '/operacao': typeof OperacaoRoute
   '/perfil': typeof PerfilRoute
   '/piloto': typeof PilotoRoute
@@ -230,11 +267,16 @@ export interface FileRoutesByFullPath {
   '/financeiro/grupos-de-trabalho': typeof FinanceiroGruposDeTrabalhoRoute
   '/login/esqueci-senha': typeof LoginEsqueciSenhaRoute
   '/login/redefinir-senha': typeof LoginRedefinirSenhaRoute
+  '/m/capturar': typeof MCapturarRoute
+  '/m/envios': typeof MEnviosRoute
+  '/m/guias': typeof MGuiasRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
+  '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
+  '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -263,11 +305,16 @@ export interface FileRoutesByTo {
   '/financeiro/grupos-de-trabalho': typeof FinanceiroGruposDeTrabalhoRoute
   '/login/esqueci-senha': typeof LoginEsqueciSenhaRoute
   '/login/redefinir-senha': typeof LoginRedefinirSenhaRoute
+  '/m/capturar': typeof MCapturarRoute
+  '/m/envios': typeof MEnviosRoute
+  '/m/guias': typeof MGuiasRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
+  '/m': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
+  '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -283,6 +330,7 @@ export interface FileRoutesById {
   '/instituicao': typeof InstituicaoRoute
   '/lancamento': typeof LancamentoRoute
   '/login': typeof LoginRouteWithChildren
+  '/m': typeof MRouteWithChildren
   '/operacao': typeof OperacaoRoute
   '/perfil': typeof PerfilRoute
   '/piloto': typeof PilotoRoute
@@ -297,11 +345,16 @@ export interface FileRoutesById {
   '/financeiro/grupos-de-trabalho': typeof FinanceiroGruposDeTrabalhoRoute
   '/login/esqueci-senha': typeof LoginEsqueciSenhaRoute
   '/login/redefinir-senha': typeof LoginRedefinirSenhaRoute
+  '/m/capturar': typeof MCapturarRoute
+  '/m/envios': typeof MEnviosRoute
+  '/m/guias': typeof MGuiasRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
+  '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
+  '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -318,6 +371,7 @@ export interface FileRouteTypes {
     | '/instituicao'
     | '/lancamento'
     | '/login'
+    | '/m'
     | '/operacao'
     | '/perfil'
     | '/piloto'
@@ -332,11 +386,16 @@ export interface FileRouteTypes {
     | '/financeiro/grupos-de-trabalho'
     | '/login/esqueci-senha'
     | '/login/redefinir-senha'
+    | '/m/capturar'
+    | '/m/envios'
+    | '/m/guias'
     | '/plantoes/$shiftId'
+    | '/m/'
     | '/api/capture/process-batch'
     | '/api/capture/report-download'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
+    | '/m/guia/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -365,11 +424,16 @@ export interface FileRouteTypes {
     | '/financeiro/grupos-de-trabalho'
     | '/login/esqueci-senha'
     | '/login/redefinir-senha'
+    | '/m/capturar'
+    | '/m/envios'
+    | '/m/guias'
     | '/plantoes/$shiftId'
+    | '/m'
     | '/api/capture/process-batch'
     | '/api/capture/report-download'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
+    | '/m/guia/$sessionId'
   id:
     | '__root__'
     | '/'
@@ -384,6 +448,7 @@ export interface FileRouteTypes {
     | '/instituicao'
     | '/lancamento'
     | '/login'
+    | '/m'
     | '/operacao'
     | '/perfil'
     | '/piloto'
@@ -398,11 +463,16 @@ export interface FileRouteTypes {
     | '/financeiro/grupos-de-trabalho'
     | '/login/esqueci-senha'
     | '/login/redefinir-senha'
+    | '/m/capturar'
+    | '/m/envios'
+    | '/m/guias'
     | '/plantoes/$shiftId'
+    | '/m/'
     | '/api/capture/process-batch'
     | '/api/capture/report-download'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
+    | '/m/guia/$sessionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -418,6 +488,7 @@ export interface RootRouteChildren {
   InstituicaoRoute: typeof InstituicaoRoute
   LancamentoRoute: typeof LancamentoRoute
   LoginRoute: typeof LoginRouteWithChildren
+  MRoute: typeof MRouteWithChildren
   OperacaoRoute: typeof OperacaoRoute
   PerfilRoute: typeof PerfilRoute
   PilotoRoute: typeof PilotoRoute
@@ -514,6 +585,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/m': {
+      id: '/m'
+      path: '/m'
+      fullPath: '/m'
+      preLoaderRoute: typeof MRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operacao': {
@@ -614,6 +692,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRedefinirSenhaRouteImport
       parentRoute: typeof LoginRoute
     }
+    '/m/': {
+      id: '/m/'
+      path: '/'
+      fullPath: '/m/'
+      preLoaderRoute: typeof MIndexRouteImport
+      parentRoute: typeof MRoute
+    }
+    '/m/capturar': {
+      id: '/m/capturar'
+      path: '/capturar'
+      fullPath: '/m/capturar'
+      preLoaderRoute: typeof MCapturarRouteImport
+      parentRoute: typeof MRoute
+    }
+    '/m/envios': {
+      id: '/m/envios'
+      path: '/envios'
+      fullPath: '/m/envios'
+      preLoaderRoute: typeof MEnviosRouteImport
+      parentRoute: typeof MRoute
+    }
+    '/m/guias': {
+      id: '/m/guias'
+      path: '/guias'
+      fullPath: '/m/guias'
+      preLoaderRoute: typeof MGuiasRouteImport
+      parentRoute: typeof MRoute
+    }
     '/plantoes/$shiftId': {
       id: '/plantoes/$shiftId'
       path: '/$shiftId'
@@ -648,6 +754,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/contratos/revisao/$contractId'
       preLoaderRoute: typeof ContratosRevisaoContractIdRouteImport
       parentRoute: typeof ContratosRoute
+    }
+    '/m/guia/$sessionId': {
+      id: '/m/guia/$sessionId'
+      path: '/guia/$sessionId'
+      fullPath: '/m/guia/$sessionId'
+      preLoaderRoute: typeof MGuiaSessionIdRouteImport
+      parentRoute: typeof MRoute
     }
   }
 }
@@ -705,6 +818,24 @@ const LoginRouteChildren: LoginRouteChildren = {
 
 const LoginRouteWithChildren = LoginRoute._addFileChildren(LoginRouteChildren)
 
+interface MRouteChildren {
+  MCapturarRoute: typeof MCapturarRoute
+  MEnviosRoute: typeof MEnviosRoute
+  MGuiasRoute: typeof MGuiasRoute
+  MIndexRoute: typeof MIndexRoute
+  MGuiaSessionIdRoute: typeof MGuiaSessionIdRoute
+}
+
+const MRouteChildren: MRouteChildren = {
+  MCapturarRoute: MCapturarRoute,
+  MEnviosRoute: MEnviosRoute,
+  MGuiasRoute: MGuiasRoute,
+  MIndexRoute: MIndexRoute,
+  MGuiaSessionIdRoute: MGuiaSessionIdRoute,
+}
+
+const MRouteWithChildren = MRoute._addFileChildren(MRouteChildren)
+
 interface PlantoesRouteChildren {
   PlantoesShiftIdRoute: typeof PlantoesShiftIdRoute
 }
@@ -730,6 +861,7 @@ const rootRouteChildren: RootRouteChildren = {
   InstituicaoRoute: InstituicaoRoute,
   LancamentoRoute: LancamentoRoute,
   LoginRoute: LoginRouteWithChildren,
+  MRoute: MRouteWithChildren,
   OperacaoRoute: OperacaoRoute,
   PerfilRoute: PerfilRoute,
   PilotoRoute: PilotoRoute,

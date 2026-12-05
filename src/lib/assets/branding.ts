@@ -34,6 +34,8 @@ export const PUBLIC_ASSET_PATHS = {
   androidChrome512: "/icons/android/android-chrome-512x512.png",
   manifest: "/manifest.json",
   manifestWebmanifest: "/manifest.webmanifest",
+  /** Manifesto do app mobile MedicFlow Go (escopo /m). */
+  goManifest: "/go.webmanifest",
   ogDefault: "/icons/opengraph/og-default.png",
   pwa72: "/icons/pwa/icon-72x72.png",
   pwa192: "/icons/pwa/icon-192x192.png",
@@ -80,12 +82,25 @@ export function resolvePublicAssetUrl(path: PublicAssetPath | string, baseUrl?: 
   return `${base.replace(/\/$/, "")}${normalized}`;
 }
 
-export function getBrandingHeadExtras(appUrl?: string) {
+/** App mobile instalável (rotas /m) — ver src/routes/m.tsx. */
+export const GO_BRANDING = {
+  name: "MedicFlow Go",
+  manifestName: "MedicFlow Go — Guias TISS no celular",
+  basePath: "/m",
+} as const;
+
+/**
+ * `variant: "go"` nas rotas /m: o manifesto e o título da tela inicial passam a
+ * ser os do MedicFlow Go, para "Instalar app"/"Adicionar à Tela de Início"
+ * instalar o app mobile (start_url /m) e não o painel completo.
+ */
+export function getBrandingHeadExtras(appUrl?: string, variant: "default" | "go" = "default") {
   const ogImage = resolvePublicAssetUrl(PUBLIC_ASSET_PATHS.ogDefault, appUrl);
+  const appName = variant === "go" ? GO_BRANDING.name : BRANDING.shortName;
 
   const meta = [
-    { name: "application-name", content: BRANDING.shortName },
-    { name: "apple-mobile-web-app-title", content: BRANDING.shortName },
+    { name: "application-name", content: appName },
+    { name: "apple-mobile-web-app-title", content: appName },
     { name: "apple-mobile-web-app-capable", content: "yes" },
     { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
     { name: "mobile-web-app-capable", content: "yes" },
@@ -115,7 +130,10 @@ export function getBrandingHeadExtras(appUrl?: string) {
       type: "image/png",
       sizes: "512x512",
     },
-    { rel: "manifest", href: PUBLIC_ASSET_PATHS.manifest },
+    {
+      rel: "manifest",
+      href: variant === "go" ? PUBLIC_ASSET_PATHS.goManifest : PUBLIC_ASSET_PATHS.manifest,
+    },
     ...PWA_SPLASH_SCREENS.map((splash) => ({
       rel: "apple-touch-startup-image" as const,
       href: splash.href,

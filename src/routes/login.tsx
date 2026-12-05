@@ -12,6 +12,7 @@ import { checkLoginGateFn, recordLoginOutcomeFn } from "@/lib/security/auth-secu
 import { isValidEmailFormat, sanitizeEmail, sanitizeString } from "@/lib/security/sanitize-input";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
+import { shouldResumeGoApp } from "@/lib/mobile/go-preference";
 import { BRANDING, brandPageTitle, defaultLogoUrl as logo } from "@/lib/assets";
 
 export const Route = createFileRoute("/login")({
@@ -225,7 +226,7 @@ function LoginPage() {
                     profileId: userId,
                   },
                 });
-                await navigate({ to: "/" });
+                await navigate({ to: shouldResumeGoApp() ? "/m" : "/" });
               } catch (err) {
                 setError(err instanceof Error ? err.message : "Erro ao entrar.");
               } finally {

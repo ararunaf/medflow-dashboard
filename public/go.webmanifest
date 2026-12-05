@@ -1,0 +1,42 @@
+{
+  "id": "/m",
+  "name": "MedicFlow Go — Guias TISS no celular",
+  "short_name": "MedicFlow Go",
+  "description": "Fotografe a guia, confira os campos lidos, veja o que pode gerar glosa e acompanhe valores, lotes e retornos das operadoras.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/m",
+  "scope": "/m",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#1e3a5f",
+  "categories": ["medical", "business", "productivity"],
+  "icons": [
+    { "src": "/icons/pwa/icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/pwa/icon-384x384.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/pwa/icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/pwa/icon-512x512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Fotografar guia",
+      "short_name": "Fotografar",
+      "url": "/m/capturar",
+      "icons": [{ "src": "/icons/pwa/icon-96x96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Guias",
+      "short_name": "Guias",
+      "url": "/m/guias",
+      "icons": [{ "src": "/icons/pwa/icon-96x96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Envios e retornos",
+      "short_name": "Envios",
+      "url": "/m/envios",
+      "icons": [{ "src": "/icons/pwa/icon-96x96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

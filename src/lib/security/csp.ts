@@ -23,7 +23,9 @@ export function securityHeaders(isProduction: boolean): Record<string, string> {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    // camera=(self): a câmera guiada do MedicFlow Go (/m/capturar) usa getUserMedia
+    // na própria origem; nenhum iframe/terceiro ganha acesso, e o navegador ainda pede permissão.
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
     "X-DNS-Prefetch-Control": "off",
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-site",

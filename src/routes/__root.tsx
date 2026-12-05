@@ -30,7 +30,7 @@ import { logClient } from "@/lib/monitoring/channels/client";
 import { initClientErrorMonitoring } from "@/lib/monitoring/client-bootstrap";
 import { initStaleChunkRecovery } from "@/lib/monitoring/stale-chunk-recovery";
 import { initBlankScreenRecovery } from "@/lib/monitoring/blank-screen-recovery";
-import { BRANDING, getBrandingHeadExtras } from "@/lib/assets";
+import { BRANDING, GO_BRANDING, getBrandingHeadExtras } from "@/lib/assets";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -103,12 +103,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; auth
     }
     return { auth };
   },
-  head: () => {
+  head: ({ matches }) => {
     const appUrl =
       typeof import.meta !== "undefined"
         ? (import.meta.env.VITE_MEDFLOW_APP_URL as string | undefined)?.trim()
         : undefined;
-    const brandingHead = getBrandingHeadExtras(appUrl);
+    // Rotas /m = app mobile MedicFlow Go: manifesto e nome de instalação próprios.
+    const isGo = matches.some(
+      (m) =>
+        m.pathname === GO_BRANDING.basePath || m.pathname.startsWith(`${GO_BRANDING.basePath}/`),
+    );
+    const brandingHead = getBrandingHeadExtras(appUrl, isGo ? "go" : "default");
     return {
       meta: [
         { charSet: "utf-8" },

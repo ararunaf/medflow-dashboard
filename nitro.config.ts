@@ -46,6 +46,13 @@ export default defineNitroConfig({
         ...productionSecurityHeaders,
       },
     },
+    "/go.webmanifest": {
+      headers: {
+        "Cache-Control": "public, max-age=86400",
+        "Content-Type": "application/manifest+json",
+        ...productionSecurityHeaders,
+      },
+    },
     "/manifest.json": {
       headers: {
         "Cache-Control": "public, max-age=86400",
