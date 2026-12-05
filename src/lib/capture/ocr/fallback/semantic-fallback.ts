@@ -14,9 +14,12 @@
  * pulado com motivo explícito no log — cropping de PDF com libvips não é
  * portátil o suficiente para prometer aqui.
  */
-import sharp from "sharp";
 import type { AIProviderPort } from "../../../enterprise/ai-provider/ports/ai-provider-port";
-import type { StructuredField, StructuredFieldPosition, StructuredGuide } from "../../parser/types/structured-guide";
+import type {
+  StructuredField,
+  StructuredFieldPosition,
+  StructuredGuide,
+} from "../../parser/types/structured-guide";
 import { evaluateExternalAiPiiGate } from "./pii-external-ai-gate";
 
 export const SEMANTIC_FALLBACK_CONFIDENCE_THRESHOLD = 0.7;
@@ -48,6 +51,18 @@ export async function cropFieldRegion(
   position: StructuredFieldPosition,
   paddingRatio = 0.03,
 ): Promise<Uint8Array> {
+  // Carregado só aqui: sharp é nativo e não existe no Cloudflare Workers
+  // (staging) — importado no topo, derrubava o servidor inteiro no boot. Lá o
+  // recorte falha, o campo fica com a leitura original do OCR (ver catch em
+  // applySemanticFallback); na Vercel (Node) segue igual.
+  let sharp: typeof import("sharp");
+  try {
+    const mod = await import("sharp");
+    sharp = ((mod as { default?: typeof import("sharp") }).default ??
+      mod) as typeof import("sharp");
+  } catch {
+    throw new Error("Recorte de imagem indisponível neste servidor (sharp).");
+  }
   const image = sharp(Buffer.from(imageBytes));
   const meta = await image.metadata();
   const width = meta.width ?? 0;
@@ -103,7 +118,7 @@ export async function extractFieldViaVision(
         {
           role: "system",
           content:
-            'Você lê um recorte de imagem de UM campo de guia TISS (papel/formulário de saúde brasileiro). ' +
+            "Você lê um recorte de imagem de UM campo de guia TISS (papel/formulário de saúde brasileiro). " +
             'Responda APENAS com JSON { "value": string|null, "confidence": number }. confidence é 0 a 1 — ' +
             "sua confiança real na leitura. Se não conseguir ler o valor com segurança, value deve ser null " +
             "e confidence deve refletir isso (baixa). Nunca invente um valor plausível — leia exatamente o que está na imagem.",
@@ -111,7 +126,10 @@ export async function extractFieldViaVision(
         {
           role: "user",
           content: [
-            { type: "text", text: `Campo: "${field.label}" (código ${field.code}). Qual o valor deste campo?` },
+            {
+              type: "text",
+              text: `Campo: "${field.label}" (código ${field.code}). Qual o valor deste campo?`,
+            },
             { type: "image_url", image_url: { url: dataUri } },
           ],
         },
