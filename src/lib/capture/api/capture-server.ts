@@ -54,6 +54,7 @@ import {
   runCaptureRiskViaEnterprise,
 } from "../enterprise/process-risk-via-enterprise";
 import { getRiskAssessmentSignedUrl } from "../risk/infrastructure/risk-storage";
+import { explainCaptureRiskDashboardWithAi } from "../risk/services/risk-dashboard-ai-service";
 import {
   getCaptureFieldAuditReportViaEnterprise,
   runCaptureFieldAuditViaEnterprise,
@@ -92,7 +93,11 @@ function parseUploadInput(raw: unknown) {
     file: {
       name: requireString(fileObj.name, "file.name"),
       mimeType: requireString(fileObj.mimeType, "file.mimeType"),
-      base64Content: requireBase64Content(fileObj.base64Content, "file.base64Content", CAPTURE_MAX_BYTES),
+      base64Content: requireBase64Content(
+        fileObj.base64Content,
+        "file.base64Content",
+        CAPTURE_MAX_BYTES,
+      ),
     },
   };
 }
@@ -538,6 +543,13 @@ export const getCaptureRiskAssessmentJsonDownloadFn = createServerFn({ method: "
 export const getCaptureRiskDashboardFn = createServerFn({ method: "GET" }).handler(async () => {
   return runQuery(async (ctx) => getCaptureRiskDashboardViaEnterprise(ctx));
 });
+
+/** "Explicar com IA" do Dashboard de Risco — só sob demanda (clique), com cache de 10 min. */
+export const explainCaptureRiskDashboardFn = createServerFn({ method: "POST" }).handler(
+  async () => {
+    return runMutation(async (ctx) => explainCaptureRiskDashboardWithAi(ctx));
+  },
+);
 
 export const getCaptureAuditReportJsonDownloadFn = createServerFn({ method: "GET" })
   .inputValidator((raw: unknown) => ({

@@ -1,9 +1,11 @@
 import {
+  explainCaptureRiskDashboardFn,
   getCaptureRiskAssessmentJsonDownloadFn,
   getCaptureRiskAssessmentReportFn,
   getCaptureRiskDashboardFn,
 } from "@/lib/capture/api/capture-server";
 import type { RiskDashboardView } from "@/lib/capture/risk";
+import type { RiskDashboardAiExplanation } from "@/lib/capture/risk/services/risk-dashboard-ai-service";
 import type { QueryResult } from "@/lib/operations/api";
 import { unwrap } from "@/lib/queries/result";
 
@@ -30,4 +32,9 @@ export async function downloadRiskAssessmentJson(sessionId: string): Promise<str
 export async function fetchCaptureRiskDashboard(): Promise<RiskDashboardView> {
   const res = (await getCaptureRiskDashboardFn()) as QueryResult<RiskDashboardView>;
   return unwrap<RiskDashboardView>(res);
+}
+
+export async function fetchCaptureRiskDashboardAiExplanation(): Promise<RiskDashboardAiExplanation> {
+  const res = (await explainCaptureRiskDashboardFn()) as QueryResult<RiskDashboardAiExplanation>;
+  return unwrap<RiskDashboardAiExplanation>(res);
 }

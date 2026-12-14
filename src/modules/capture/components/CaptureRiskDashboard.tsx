@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BarChart3, HelpCircle, ShieldAlert, TrendingUp } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  HelpCircle,
+  ShieldAlert,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RiskDashboardView } from "@/lib/capture/risk";
 // Import direto do arquivo (não do index de risk, que carrega node:crypto).
@@ -7,7 +14,11 @@ import {
   explainRiskDashboard,
   RISK_FACTOR_LEGEND,
 } from "@/lib/capture/risk/engine/risk-dashboard-explainer";
-import { fetchCaptureRiskDashboard } from "../services/risk-client";
+import type { RiskDashboardAiExplanation } from "@/lib/capture/risk/services/risk-dashboard-ai-service";
+import {
+  fetchCaptureRiskDashboard,
+  fetchCaptureRiskDashboardAiExplanation,
+} from "../services/risk-client";
 
 function MetricCard({
   label,
@@ -125,11 +136,98 @@ function HowToReadPanel({ dashboard }: { dashboard: RiskDashboardView }) {
   );
 }
 
+function AiExplanationPanel({
+  busy,
+  error,
+  result,
+  onRetry,
+}: {
+  busy: boolean;
+  error: string | null;
+  result: RiskDashboardAiExplanation | null;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      id="capture-risk-ai-explanation"
+      className="rounded-md border border-violet-300/60 bg-violet-50/60 p-3 space-y-2 text-sm dark:bg-violet-950/20"
+      data-testid="risk-ai-explanation"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+        <Sparkles className="h-3.5 w-3.5" aria-hidden />
+        Explicação com IA
+      </div>
+
+      {busy ? <p className="text-muted-foreground">A IA está lendo os números do painel…</p> : null}
+
+      {!busy && error ? (
+        <div className="space-y-2">
+          <p className="text-destructive">Não foi possível gerar a explicação: {error}</p>
+          <Button type="button" variant="outline" size="sm" className="h-7" onClick={onRetry}>
+            Tentar de novo
+          </Button>
+        </div>
+      ) : null}
+
+      {!busy && result?.status === "empty" ? (
+        <p className="text-muted-foreground">
+          Ainda não há guias avaliadas com causas de risco para explicar.
+        </p>
+      ) : null}
+
+      {!busy && result?.status === "ok" && result.text ? (
+        <>
+          <div className="whitespace-pre-line leading-relaxed" data-testid="risk-ai-text">
+            {result.text}
+          </div>
+          <p className="border-t pt-2 text-xs text-muted-foreground">
+            Gerado por IA a partir dos números deste painel
+            {result.model ? ` (${result.model})` : ""}. Os números citados foram conferidos
+            automaticamente com o painel; confira a orientação antes de agir.
+          </p>
+        </>
+      ) : null}
+
+      {!busy && result?.status === "fallback" ? (
+        <div className="space-y-2" data-testid="risk-ai-fallback">
+          <p className="text-xs text-amber-700 dark:text-amber-400">{result.reason}</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {result.insights.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">{result.sampleNote}</p>
+          <Button type="button" variant="outline" size="sm" className="h-7" onClick={onRetry}>
+            Tentar a IA de novo
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function CaptureRiskDashboard() {
   const [dashboard, setDashboard] = useState<RiskDashboardView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showHowToRead, setShowHowToRead] = useState(false);
+  const [showAi, setShowAi] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiResult, setAiResult] = useState<RiskDashboardAiExplanation | null>(null);
+
+  const loadAi = useCallback(async () => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      setAiResult(await fetchCaptureRiskDashboardAiExplanation());
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiBusy(false);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -162,6 +260,27 @@ export function CaptureRiskDashboard() {
             variant="outline"
             size="sm"
             className="ml-auto h-7"
+            aria-expanded={showAi}
+            aria-controls="capture-risk-ai-explanation"
+            disabled={aiBusy}
+            onClick={() => {
+              const next = !showAi;
+              setShowAi(next);
+              // Só chama a IA ao abrir e se ainda não há resposta (cada chamada tem custo).
+              if (next && !aiResult && !aiBusy) void loadAi();
+            }}
+            data-testid="risk-ai-toggle"
+          >
+            <Sparkles />
+            {showAi ? "Fechar IA" : "Explicar com IA"}
+          </Button>
+        ) : null}
+        {dashboard ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7"
             aria-expanded={showHowToRead}
             aria-controls="capture-risk-how-to-read"
             onClick={() => setShowHowToRead((v) => !v)}
@@ -172,6 +291,15 @@ export function CaptureRiskDashboard() {
           </Button>
         ) : null}
       </div>
+
+      {dashboard && showAi ? (
+        <AiExplanationPanel
+          busy={aiBusy}
+          error={aiError}
+          result={aiResult}
+          onRetry={() => void loadAi()}
+        />
+      ) : null}
 
       {dashboard && showHowToRead ? <HowToReadPanel dashboard={dashboard} /> : null}
 

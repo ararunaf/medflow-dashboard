@@ -28,6 +28,12 @@ import {
   scoreGlosaRisk,
   DEFAULT_RISK_SCORING_WEIGHTS,
 } from "../../../src/lib/capture/risk/index.ts";
+import {
+  allowedRiskAiNumbers,
+  buildRiskAiMessages,
+  findUngroundedNumbers,
+  riskAiCacheKey,
+} from "../../../src/lib/capture/risk/engine/risk-dashboard-ai-explainer.ts";
 import { REVIEW_PANEL_IDS } from "../../../src/lib/capture/review/types.ts";
 import { REVIEW_PANEL_LABELS } from "../../../src/lib/capture/review/review-workspace-service.ts";
 import { isReviewPanelId } from "../../../src/modules/capture/components/ReviewWorkspace.tsx";
@@ -468,6 +474,55 @@ describe("Glosa Risk Engine — Como ler (explicação do dashboard)", () => {
     const { insights, ruleGroups } = explainRiskDashboard(buildRiskDashboardView([], []));
     assert.equal(ruleGroups.length, 0);
     assert.match(insights[0], /Ainda não há guias/);
+  });
+});
+
+describe("Glosa Risk Engine — Explicar com IA (checagem de números)", () => {
+  const causes = [
+    { factorId: "PRC-003_contract_rule", label: "PRC-003: Regras contratuais", count: 6, totalContribution: 156 },
+    { factorId: "PRC-003_severity", label: "PRC-003: Severidade do finding", count: 6, totalContribution: 140 },
+    { factorId: "AUT-001_severity", label: "AUT-001: Severidade do finding", count: 3, totalContribution: 140 },
+    { factorId: "AUT-001_blocking", label: "AUT-001: Finding bloqueante", count: 3, totalContribution: 9 },
+  ];
+  const view = buildRiskDashboardView([], causes, {
+    ruleNames: { "PRC-003": "TUSS fora do catálogo", "AUT-001": "Autorização ausente" },
+    causesSample: { sessionsAnalyzed: 12, factorsPerSession: 5 },
+  });
+  const input = { view, explanation: explainRiskDashboard(view) };
+  const allowed = allowedRiskAiNumbers(input);
+
+  it("aceita texto que só usa números do painel", () => {
+    const text =
+      "Resumo: a regra PRC-003 soma 296 pontos e o contrato indica cerca de 87% de chance de negativa.\n" +
+      "Corrigir primeiro:\n- Conferir os códigos TUSS das 6 ocorrências.\nAtenção: baseado em 12 guias.";
+    assert.deepEqual(findUngroundedNumbers(text, allowed), []);
+  });
+
+  it("rejeita números inventados (porcentagem, valor em reais, decimal)", () => {
+    assert.deepEqual(findUngroundedNumbers("Isso reduz 45% das glosas.", allowed), ["45"]);
+    assert.deepEqual(findUngroundedNumbers("Economia de R$ 12.500 por mês.", allowed), ["12.5"]);
+    assert.deepEqual(findUngroundedNumbers("Multiplicador 1,5.", allowed), ["1.5"]);
+  });
+
+  it("códigos de regra e contagens pequenas não contam como números", () => {
+    assert.deepEqual(findUngroundedNumbers("AUT-001 e DIA-003 em 2 linhas.", allowed), []);
+  });
+
+  it("prompt manda só agregados e proíbe calcular números novos", () => {
+    const [system, user] = buildRiskAiMessages(input);
+    assert.equal(system.role, "system");
+    assert.match(system.content, /SOMENTE os números/);
+    assert.match(user.content, /TUSS fora do catálogo/);
+    assert.match(user.content, /"pontos": 296/);
+    assert.doesNotMatch(user.content, /sessionId|paciente/i);
+  });
+
+  it("cache muda quando os números mudam e separa instituições", () => {
+    const other = buildRiskDashboardView([], [{ ...causes[0], totalContribution: 157 }, ...causes.slice(1)]);
+    const otherInput = { view: other, explanation: explainRiskDashboard(other) };
+    assert.notEqual(riskAiCacheKey("t1", input), riskAiCacheKey("t1", otherInput));
+    assert.notEqual(riskAiCacheKey("t1", input), riskAiCacheKey("t2", input));
+    assert.equal(riskAiCacheKey("t1", input), riskAiCacheKey("t1", input));
   });
 });
 
