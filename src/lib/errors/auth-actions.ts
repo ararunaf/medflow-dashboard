@@ -1,3 +1,4 @@
+import { GO_LOGIN_PATH, isGoPath, isPublicPath, safeGoNext } from "@/lib/auth/route-guard";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import type { AppErrorKind } from "./types";
@@ -52,7 +53,7 @@ export async function redirectToLoginWithReason(
   if (redirectInFlight) return;
 
   const path = window.location.pathname;
-  if (path === "/login" || path.startsWith("/login/") || path.startsWith("/site")) return;
+  if (isPublicPath(path)) return;
 
   redirectInFlight = true;
   try {
@@ -64,7 +65,13 @@ export async function redirectToLoginWithReason(
       const supabase = getBrowserSupabase();
       await supabase.auth.signOut({ scope: "local" });
     }
-    const target = `/login?reason=${encodeURIComponent(reason)}`;
+    // No MedicFlow Go a sessão expirada volta para o login do próprio app
+    // (escopo /m), e não para o login do painel.
+    const target = isGoPath(path)
+      ? `${GO_LOGIN_PATH}?reason=${encodeURIComponent(reason)}${
+          safeGoNext(path) !== "/m" ? `&next=${encodeURIComponent(safeGoNext(path))}` : ""
+        }`
+      : `/login?reason=${encodeURIComponent(reason)}`;
     window.location.assign(target);
   } finally {
     redirectInFlight = false;

@@ -1,6 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { teardownOperationalRealtime } from "@/hooks/use-operational-realtime";
+import { isPublicPath } from "@/lib/auth/route-guard";
+import { isUserSigningOut } from "@/lib/auth/sign-out";
 import { redirectToLoginWithReason } from "@/lib/errors/auth-actions";
 import { reportSessionAuditFn } from "@/lib/security/session-audit-server";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -25,7 +27,13 @@ export function AuthSync() {
       //    (tela branca intermitente após o login);
       //  - SIGNED_OUT do tenant_mismatch virava "Sessão expirada", escondendo
       //    o aviso "Este usuário não pertence à instituição selecionada".
-      if (window.location.pathname === "/login" || window.location.pathname.startsWith("/login/")) {
+      // Vale também para o login do MedicFlow Go (/m/entrar).
+      if (isPublicPath(window.location.pathname)) {
+        return;
+      }
+      // Saída pedida pela própria pessoa (botão Sair): não é "sessão expirada";
+      // quem clicou já está sendo levado ao login.
+      if (isUserSigningOut()) {
         return;
       }
 

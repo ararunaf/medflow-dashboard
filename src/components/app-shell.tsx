@@ -1,6 +1,7 @@
 import { Link, useLocation, useRouteContext } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, Menu, X } from "lucide-react";
+import { ChevronDown, ExternalLink, LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { signOutCurrentDevice } from "@/lib/auth/sign-out";
 import { BRANDING, defaultLogoUrl as defaultLogo } from "@/lib/assets";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -82,6 +83,30 @@ function NavLinkRow({
         </span>
       ) : null}
     </Link>
+  );
+}
+
+function SignOutButton({ surface }: { surface: "sidebar" | "panel" }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void signOutCurrentDevice("panel");
+      }}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors motion-safe:duration-150 disabled:opacity-60",
+        surface === "sidebar"
+          ? "text-sidebar-foreground/80 hover:bg-destructive/10 hover:text-destructive"
+          : "text-foreground/80 hover:bg-destructive/10 hover:text-destructive",
+      )}
+      data-testid={`sign-out-${surface}`}
+    >
+      <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="truncate flex-1 text-left">{busy ? "Saindo…" : "Sair"}</span>
+    </button>
   );
 }
 
@@ -203,6 +228,7 @@ export function AppShell({
   const logoSrc = settings?.logo_url?.trim() || defaultLogo;
   const logoAlt = settings?.institution_name?.trim() || BRANDING.productName;
   const footerLabel = settings?.institution_name?.trim() || BRANDING.productName;
+  const userName = auth.profile?.full_name?.trim() || auth.user?.email || null;
 
   const primaryItems = primaryIds
     .map((id) => navItems.find((item) => item.id === id))
@@ -221,7 +247,7 @@ export function AppShell({
       {/* Desktop sidebar */}
       <aside
         aria-label="Barra lateral de navegação"
-        className="hidden lg:flex w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-colors duration-200"
+        className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-colors duration-200"
       >
         <div className="px-6 py-6 bg-surface border-b border-sidebar-border flex flex-col items-center justify-center gap-3">
           <img
@@ -259,6 +285,19 @@ export function AppShell({
             />
           ))}
         </nav>
+        {auth.user ? (
+          <div className="px-2 py-2 border-t border-sidebar-border">
+            {userName ? (
+              <div
+                className="truncate px-3 pb-1 text-xs text-sidebar-foreground/60"
+                title={userName}
+              >
+                {userName}
+              </div>
+            ) : null}
+            <SignOutButton surface="sidebar" />
+          </div>
+        ) : null}
         <div className="px-6 py-4 text-xs text-sidebar-foreground/60 border-t border-sidebar-border space-y-1">
           <div>v1.0 · {BRANDING.productName}</div>
           <div className="truncate text-sidebar-foreground/50">{footerLabel}</div>
@@ -404,6 +443,16 @@ export function AppShell({
                     </div>
                   </div>
                 ))}
+                {auth.user ? (
+                  <div className="rounded-xl border border-border p-2">
+                    {userName ? (
+                      <div className="truncate px-3 pb-1 text-xs text-muted-foreground">
+                        {userName}
+                      </div>
+                    ) : null}
+                    <SignOutButton surface="panel" />
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>

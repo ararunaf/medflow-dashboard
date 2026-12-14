@@ -40,7 +40,7 @@
     "staging-validate:fast": "node scripts/staging-validate.mjs --skip-build",
     "staging-validate:ci": "node scripts/staging-validate.mjs --allow-placeholders",
     "migration-validate": "node scripts/migration-validate.mjs",
-    "mobile:test": "npx tsx --test scripts/mobile/tests/go-overview.test.ts scripts/mobile/tests/capture-quality.test.ts",
+    "mobile:test": "npx tsx --test scripts/mobile/tests/go-overview.test.ts scripts/mobile/tests/capture-quality.test.ts scripts/mobile/tests/go-access.test.ts",
     "rag:index": "npx tsx scripts/rag/cli/index-knowledge.ts",
     "rag:index:full": "npx tsx scripts/rag/cli/index-knowledge.ts --full",
     "rag:contract:index": "npx tsx scripts/rag/cli/index-operator-contract.ts",

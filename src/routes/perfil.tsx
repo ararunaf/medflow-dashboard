@@ -1,4 +1,4 @@
-﻿import { createFileRoute, useNavigate, useRouteContext } from "@tanstack/react-router";
+﻿import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { brandPageTitle } from "@/lib/assets";
 import { useMemo, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
@@ -7,8 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { LogOut, Bell, ShieldCheck, Building2, Stethoscope } from "lucide-react";
-import { teardownOperationalRealtime } from "@/hooks/use-operational-realtime";
-import { getBrowserSupabase } from "@/lib/supabase/browser";
+import { signOutCurrentDevice } from "@/lib/auth/sign-out";
 import {
   myAvailabilityQueryOptions,
   myContextQueryOptions,
@@ -45,7 +44,6 @@ const DEFAULT_AVAILABILITY = [
 
 function PerfilPage() {
   const { auth } = useRouteContext({ from: "__root__" });
-  const navigate = useNavigate();
 
   const meQuery = useMyContextQuery();
   const availabilityQuery = useMyAvailabilityQuery();
@@ -190,17 +188,7 @@ function PerfilPage() {
           variant="outline"
           className="w-full gap-2"
           type="button"
-          onClick={async () => {
-            teardownOperationalRealtime();
-            try {
-              const supabase = getBrowserSupabase();
-              // "local": sair aqui não desconecta as outras abas/aparelhos do usuário.
-              await supabase.auth.signOut({ scope: "local" });
-            } catch {
-              // sem config -> apenas redireciona
-            }
-            await navigate({ to: "/login", search: {} });
-          }}
+          onClick={() => void signOutCurrentDevice("panel")}
         >
           <LogOut className="h-4 w-4" /> Sair da conta
         </Button>

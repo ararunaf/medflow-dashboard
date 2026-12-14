@@ -41,6 +41,7 @@ import { Route as MCapturarRouteImport } from './routes/m.capturar'
 import { Route as MContratosRouteImport } from './routes/m.contratos'
 import { Route as MEnviosRouteImport } from './routes/m.envios'
 import { Route as MGuiasRouteImport } from './routes/m.guias'
+import { Route as MEntrarRouteImport } from './routes/m_.entrar'
 import { Route as PlantoesShiftIdRouteImport } from './routes/plantoes.$shiftId'
 import { Route as ApiCaptureProcessBatchRouteImport } from './routes/api.capture.process-batch'
 import { Route as ApiCaptureReportDownloadRouteImport } from './routes/api.capture.report-download'
@@ -213,6 +214,11 @@ const MGuiasRoute = MGuiasRouteImport.update({
   path: '/guias',
   getParentRoute: () => MRoute,
 } as any)
+const MEntrarRoute = MEntrarRouteImport.update({
+  id: '/m_/entrar',
+  path: '/m/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlantoesShiftIdRoute = PlantoesShiftIdRouteImport.update({
   id: '/$shiftId',
   path: '/$shiftId',
@@ -283,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/m/contratos': typeof MContratosRoute
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
+  '/m/entrar': typeof MEntrarRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
   '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
@@ -323,6 +330,7 @@ export interface FileRoutesByTo {
   '/m/contratos': typeof MContratosRoute
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
+  '/m/entrar': typeof MEntrarRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
   '/m': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
@@ -365,6 +373,7 @@ export interface FileRoutesById {
   '/m/contratos': typeof MContratosRoute
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
+  '/m_/entrar': typeof MEntrarRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
   '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
@@ -408,6 +417,7 @@ export interface FileRouteTypes {
     | '/m/contratos'
     | '/m/envios'
     | '/m/guias'
+    | '/m/entrar'
     | '/plantoes/$shiftId'
     | '/m/'
     | '/api/capture/process-batch'
@@ -448,6 +458,7 @@ export interface FileRouteTypes {
     | '/m/contratos'
     | '/m/envios'
     | '/m/guias'
+    | '/m/entrar'
     | '/plantoes/$shiftId'
     | '/m'
     | '/api/capture/process-batch'
@@ -489,6 +500,7 @@ export interface FileRouteTypes {
     | '/m/contratos'
     | '/m/envios'
     | '/m/guias'
+    | '/m_/entrar'
     | '/plantoes/$shiftId'
     | '/m/'
     | '/api/capture/process-batch'
@@ -521,6 +533,7 @@ export interface RootRouteChildren {
   SiteRoute: typeof SiteRoute
   TissRoute: typeof TissRoute
   Fase3SlugRoute: typeof Fase3SlugRoute
+  MEntrarRoute: typeof MEntrarRoute
   ApiCaptureProcessBatchRoute: typeof ApiCaptureProcessBatchRoute
   ApiCaptureReportDownloadRoute: typeof ApiCaptureReportDownloadRoute
 }
@@ -751,6 +764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MGuiasRouteImport
       parentRoute: typeof MRoute
     }
+    '/m_/entrar': {
+      id: '/m_/entrar'
+      path: '/m/entrar'
+      fullPath: '/m/entrar'
+      preLoaderRoute: typeof MEntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/plantoes/$shiftId': {
       id: '/plantoes/$shiftId'
       path: '/$shiftId'
@@ -912,6 +932,7 @@ const rootRouteChildren: RootRouteChildren = {
   SiteRoute: SiteRoute,
   TissRoute: TissRoute,
   Fase3SlugRoute: Fase3SlugRoute,
+  MEntrarRoute: MEntrarRoute,
   ApiCaptureProcessBatchRoute: ApiCaptureProcessBatchRoute,
   ApiCaptureReportDownloadRoute: ApiCaptureReportDownloadRoute,
 }

@@ -99,7 +99,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; auth
     const auth = await getAuthContext();
     const guard = evaluateRouteGuard(location.pathname, auth);
     if (!guard.allowed) {
-      throw redirect({ to: guard.redirectTo });
+      throw redirect(
+        guard.search ? { to: guard.redirectTo, search: guard.search } : { to: guard.redirectTo },
+      );
     }
     return { auth };
   },

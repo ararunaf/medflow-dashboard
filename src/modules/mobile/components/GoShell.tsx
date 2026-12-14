@@ -3,10 +3,11 @@
  * pensada para o polegar (botão central = fotografar guia). Respeita as áreas
  * seguras do iPhone (notch/home indicator) quando instalado na tela inicial.
  */
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouteContext, useRouterState } from "@tanstack/react-router";
-import { BookOpenCheck, Camera, FileStack, Home, Monitor, Send } from "lucide-react";
+import { BookOpenCheck, Camera, FileStack, Home, LogOut, Monitor, Send } from "lucide-react";
 import { GO_BRANDING, defaultLogoUrl } from "@/lib/assets";
+import { signOutCurrentDevice } from "@/lib/auth/sign-out";
 import { rememberGoApp } from "@/lib/mobile/go-preference";
 import { GoInstallHint } from "./GoInstallHint";
 
@@ -27,6 +28,7 @@ export function GoShell({ children }: { children: ReactNode }) {
   useEffect(() => rememberGoApp(), []);
 
   const firstName = auth.profile?.full_name?.trim().split(/\s+/)[0] ?? null;
+  const [signingOut, setSigningOut] = useState(false);
 
   return (
     <div className="min-h-[100dvh] bg-muted/30 text-foreground">
@@ -50,6 +52,20 @@ export function GoShell({ children }: { children: ReactNode }) {
             <Monitor className="h-4 w-4" aria-hidden />
             Painel
           </a>
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => {
+              setSigningOut(true);
+              void signOutCurrentDevice("go");
+            }}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent disabled:opacity-60"
+            title="Sair da conta neste aparelho"
+            data-testid="go-sign-out"
+          >
+            <LogOut className="h-4 w-4" aria-hidden />
+            {signingOut ? "Saindo…" : "Sair"}
+          </button>
         </div>
       </header>
 
