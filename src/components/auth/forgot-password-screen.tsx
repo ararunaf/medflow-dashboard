@@ -1,25 +1,25 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+/**
+ * "Esqueci minha senha" compartilhado pelo painel (/login/esqueci-senha) e pelo
+ * MedicFlow Go (/m/esqueci-senha, dentro do escopo do app instalado).
+ *
+ * O link do e-mail continua voltando para /login/redefinir-senha (URL já
+ * liberada no Supabase Auth); ao salvar a senha, quem usa o Go volta ao login
+ * do Go (ver rememberGoApp / shouldResumeGoApp).
+ */
+import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getPasswordResetRedirectUrl } from "@/lib/auth/password-reset";
+import { rememberGoApp } from "@/lib/mobile/go-preference";
 import { isValidEmailFormat, sanitizeEmail } from "@/lib/security/sanitize-input";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
-import { BRANDING, brandPageTitle, defaultLogoUrl as logo } from "@/lib/assets";
+import { BRANDING, GO_BRANDING, defaultLogoUrl as logo } from "@/lib/assets";
 
-export const Route = createFileRoute("/login/esqueci-senha")({
-  head: () => ({
-    meta: [
-      { title: brandPageTitle("Recuperar senha") },
-      { name: "description", content: "Solicite a redefinição da sua senha no MedicFlow-AI." },
-    ],
-  }),
-  component: ForgotPasswordPage,
-});
-
-function ForgotPasswordPage() {
+export function ForgotPasswordScreen({ variant }: { variant: "panel" | "go" }) {
+  const isGo = variant === "go";
   const cfg = useMemo(() => getSupabasePublicConfig(), []);
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -27,8 +27,19 @@ function ForgotPasswordPage() {
   const [submitting, setSubmitting] = useState(false);
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
-      <div className="hidden lg:flex flex-1 bg-brand-gradient relative overflow-hidden">
+    <div
+      className={
+        isGo
+          ? "min-h-[100dvh] flex flex-col bg-background"
+          : "min-h-screen flex flex-col lg:flex-row"
+      }
+      style={isGo ? { paddingTop: "env(safe-area-inset-top)" } : undefined}
+    >
+      <div
+        className={
+          isGo ? "hidden" : "hidden lg:flex flex-1 bg-brand-gradient relative overflow-hidden"
+        }
+      >
         <div className="relative z-10 p-12 flex flex-col justify-between text-primary-foreground">
           <div className="text-sm font-medium opacity-80">
             {BRANDING.productName} · Plataforma Operacional
@@ -46,11 +57,17 @@ function ForgotPasswordPage() {
 
       <div className="flex-1 flex items-center justify-center px-6 py-10 bg-background">
         <div className="w-full max-w-sm">
-          <div className="flex justify-center mb-8 bg-surface rounded-2xl p-6 border border-border">
+          <div
+            className={
+              isGo
+                ? "flex justify-center mb-6"
+                : "flex justify-center mb-8 bg-surface rounded-2xl p-6 border border-border"
+            }
+          >
             <img
               src={logo}
-              alt={BRANDING.productName}
-              style={{ height: "6.25rem" }}
+              alt={isGo ? GO_BRANDING.name : BRANDING.productName}
+              style={{ height: isGo ? "4rem" : "6.25rem" }}
               className="w-auto"
             />
           </div>
@@ -96,6 +113,9 @@ function ForgotPasswordPage() {
                     setError(resetError.message);
                     return;
                   }
+                  // O link do e-mail abre no navegador; ao salvar a nova senha,
+                  // este aparelho volta para o login do Go.
+                  if (isGo) rememberGoApp();
                   setSuccess(true);
                 } catch (err) {
                   setError(err instanceof Error ? err.message : "Erro ao solicitar recuperação.");
@@ -127,7 +147,7 @@ function ForgotPasswordPage() {
           )}
 
           <Link
-            to="/login"
+            to={isGo ? "/m/entrar" : "/login"}
             search={{}}
             className="mt-4 block text-center text-xs text-muted-foreground hover:text-foreground"
           >

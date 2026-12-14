@@ -34,14 +34,15 @@ import { Route as FinanceiroConciliacaoOperacionalRouteImport } from './routes/f
 import { Route as FinanceiroDashboardExecutivoRouteImport } from './routes/financeiro.dashboard-executivo'
 import { Route as FinanceiroFechamentoOperacionalRouteImport } from './routes/financeiro.fechamento-operacional'
 import { Route as FinanceiroGruposDeTrabalhoRouteImport } from './routes/financeiro.grupos-de-trabalho'
-import { Route as LoginEsqueciSenhaRouteImport } from './routes/login.esqueci-senha'
-import { Route as LoginRedefinirSenhaRouteImport } from './routes/login.redefinir-senha'
+import { Route as LoginEsqueciSenhaRouteImport } from './routes/login_.esqueci-senha'
+import { Route as LoginRedefinirSenhaRouteImport } from './routes/login_.redefinir-senha'
 import { Route as MIndexRouteImport } from './routes/m.index'
 import { Route as MCapturarRouteImport } from './routes/m.capturar'
 import { Route as MContratosRouteImport } from './routes/m.contratos'
 import { Route as MEnviosRouteImport } from './routes/m.envios'
 import { Route as MGuiasRouteImport } from './routes/m.guias'
 import { Route as MEntrarRouteImport } from './routes/m_.entrar'
+import { Route as MEsqueciSenhaRouteImport } from './routes/m_.esqueci-senha'
 import { Route as PlantoesShiftIdRouteImport } from './routes/plantoes.$shiftId'
 import { Route as ApiCaptureProcessBatchRouteImport } from './routes/api.capture.process-batch'
 import { Route as ApiCaptureReportDownloadRouteImport } from './routes/api.capture.report-download'
@@ -180,14 +181,14 @@ const FinanceiroGruposDeTrabalhoRoute =
     getParentRoute: () => FinanceiroRoute,
   } as any)
 const LoginEsqueciSenhaRoute = LoginEsqueciSenhaRouteImport.update({
-  id: '/esqueci-senha',
-  path: '/esqueci-senha',
-  getParentRoute: () => LoginRoute,
+  id: '/login_/esqueci-senha',
+  path: '/login/esqueci-senha',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRedefinirSenhaRoute = LoginRedefinirSenhaRouteImport.update({
-  id: '/redefinir-senha',
-  path: '/redefinir-senha',
-  getParentRoute: () => LoginRoute,
+  id: '/login_/redefinir-senha',
+  path: '/login/redefinir-senha',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const MIndexRoute = MIndexRouteImport.update({
   id: '/',
@@ -217,6 +218,11 @@ const MGuiasRoute = MGuiasRouteImport.update({
 const MEntrarRoute = MEntrarRouteImport.update({
   id: '/m_/entrar',
   path: '/m/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MEsqueciSenhaRoute = MEsqueciSenhaRouteImport.update({
+  id: '/m_/esqueci-senha',
+  path: '/m/esqueci-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlantoesShiftIdRoute = PlantoesShiftIdRouteImport.update({
@@ -269,7 +275,7 @@ export interface FileRoutesByFullPath {
   '/financeiro': typeof FinanceiroRouteWithChildren
   '/instituicao': typeof InstituicaoRoute
   '/lancamento': typeof LancamentoRoute
-  '/login': typeof LoginRouteWithChildren
+  '/login': typeof LoginRoute
   '/m': typeof MRouteWithChildren
   '/operacao': typeof OperacaoRoute
   '/perfil': typeof PerfilRoute
@@ -290,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
   '/m/entrar': typeof MEntrarRoute
+  '/m/esqueci-senha': typeof MEsqueciSenhaRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
   '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
@@ -311,7 +318,7 @@ export interface FileRoutesByTo {
   '/financeiro': typeof FinanceiroRouteWithChildren
   '/instituicao': typeof InstituicaoRoute
   '/lancamento': typeof LancamentoRoute
-  '/login': typeof LoginRouteWithChildren
+  '/login': typeof LoginRoute
   '/operacao': typeof OperacaoRoute
   '/perfil': typeof PerfilRoute
   '/piloto': typeof PilotoRoute
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
   '/m/entrar': typeof MEntrarRoute
+  '/m/esqueci-senha': typeof MEsqueciSenhaRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
   '/m': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
@@ -353,7 +361,7 @@ export interface FileRoutesById {
   '/financeiro': typeof FinanceiroRouteWithChildren
   '/instituicao': typeof InstituicaoRoute
   '/lancamento': typeof LancamentoRoute
-  '/login': typeof LoginRouteWithChildren
+  '/login': typeof LoginRoute
   '/m': typeof MRouteWithChildren
   '/operacao': typeof OperacaoRoute
   '/perfil': typeof PerfilRoute
@@ -367,13 +375,14 @@ export interface FileRoutesById {
   '/financeiro/dashboard-executivo': typeof FinanceiroDashboardExecutivoRoute
   '/financeiro/fechamento-operacional': typeof FinanceiroFechamentoOperacionalRoute
   '/financeiro/grupos-de-trabalho': typeof FinanceiroGruposDeTrabalhoRoute
-  '/login/esqueci-senha': typeof LoginEsqueciSenhaRoute
-  '/login/redefinir-senha': typeof LoginRedefinirSenhaRoute
+  '/login_/esqueci-senha': typeof LoginEsqueciSenhaRoute
+  '/login_/redefinir-senha': typeof LoginRedefinirSenhaRoute
   '/m/capturar': typeof MCapturarRoute
   '/m/contratos': typeof MContratosRoute
   '/m/envios': typeof MEnviosRoute
   '/m/guias': typeof MGuiasRoute
   '/m_/entrar': typeof MEntrarRoute
+  '/m_/esqueci-senha': typeof MEsqueciSenhaRoute
   '/plantoes/$shiftId': typeof PlantoesShiftIdRoute
   '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
@@ -418,6 +427,7 @@ export interface FileRouteTypes {
     | '/m/envios'
     | '/m/guias'
     | '/m/entrar'
+    | '/m/esqueci-senha'
     | '/plantoes/$shiftId'
     | '/m/'
     | '/api/capture/process-batch'
@@ -459,6 +469,7 @@ export interface FileRouteTypes {
     | '/m/envios'
     | '/m/guias'
     | '/m/entrar'
+    | '/m/esqueci-senha'
     | '/plantoes/$shiftId'
     | '/m'
     | '/api/capture/process-batch'
@@ -494,13 +505,14 @@ export interface FileRouteTypes {
     | '/financeiro/dashboard-executivo'
     | '/financeiro/fechamento-operacional'
     | '/financeiro/grupos-de-trabalho'
-    | '/login/esqueci-senha'
-    | '/login/redefinir-senha'
+    | '/login_/esqueci-senha'
+    | '/login_/redefinir-senha'
     | '/m/capturar'
     | '/m/contratos'
     | '/m/envios'
     | '/m/guias'
     | '/m_/entrar'
+    | '/m_/esqueci-senha'
     | '/plantoes/$shiftId'
     | '/m/'
     | '/api/capture/process-batch'
@@ -523,7 +535,7 @@ export interface RootRouteChildren {
   FinanceiroRoute: typeof FinanceiroRouteWithChildren
   InstituicaoRoute: typeof InstituicaoRoute
   LancamentoRoute: typeof LancamentoRoute
-  LoginRoute: typeof LoginRouteWithChildren
+  LoginRoute: typeof LoginRoute
   MRoute: typeof MRouteWithChildren
   OperacaoRoute: typeof OperacaoRoute
   PerfilRoute: typeof PerfilRoute
@@ -533,7 +545,10 @@ export interface RootRouteChildren {
   SiteRoute: typeof SiteRoute
   TissRoute: typeof TissRoute
   Fase3SlugRoute: typeof Fase3SlugRoute
+  LoginEsqueciSenhaRoute: typeof LoginEsqueciSenhaRoute
+  LoginRedefinirSenhaRoute: typeof LoginRedefinirSenhaRoute
   MEntrarRoute: typeof MEntrarRoute
+  MEsqueciSenhaRoute: typeof MEsqueciSenhaRoute
   ApiCaptureProcessBatchRoute: typeof ApiCaptureProcessBatchRoute
   ApiCaptureReportDownloadRoute: typeof ApiCaptureReportDownloadRoute
 }
@@ -715,19 +730,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FinanceiroGruposDeTrabalhoRouteImport
       parentRoute: typeof FinanceiroRoute
     }
-    '/login/esqueci-senha': {
-      id: '/login/esqueci-senha'
-      path: '/esqueci-senha'
+    '/login_/esqueci-senha': {
+      id: '/login_/esqueci-senha'
+      path: '/login/esqueci-senha'
       fullPath: '/login/esqueci-senha'
       preLoaderRoute: typeof LoginEsqueciSenhaRouteImport
-      parentRoute: typeof LoginRoute
+      parentRoute: typeof rootRouteImport
     }
-    '/login/redefinir-senha': {
-      id: '/login/redefinir-senha'
-      path: '/redefinir-senha'
+    '/login_/redefinir-senha': {
+      id: '/login_/redefinir-senha'
+      path: '/login/redefinir-senha'
       fullPath: '/login/redefinir-senha'
       preLoaderRoute: typeof LoginRedefinirSenhaRouteImport
-      parentRoute: typeof LoginRoute
+      parentRoute: typeof rootRouteImport
     }
     '/m/': {
       id: '/m/'
@@ -769,6 +784,13 @@ declare module '@tanstack/react-router' {
       path: '/m/entrar'
       fullPath: '/m/entrar'
       preLoaderRoute: typeof MEntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/m_/esqueci-senha': {
+      id: '/m_/esqueci-senha'
+      path: '/m/esqueci-senha'
+      fullPath: '/m/esqueci-senha'
+      preLoaderRoute: typeof MEsqueciSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plantoes/$shiftId': {
@@ -864,18 +886,6 @@ const FinanceiroRouteWithChildren = FinanceiroRoute._addFileChildren(
   FinanceiroRouteChildren,
 )
 
-interface LoginRouteChildren {
-  LoginEsqueciSenhaRoute: typeof LoginEsqueciSenhaRoute
-  LoginRedefinirSenhaRoute: typeof LoginRedefinirSenhaRoute
-}
-
-const LoginRouteChildren: LoginRouteChildren = {
-  LoginEsqueciSenhaRoute: LoginEsqueciSenhaRoute,
-  LoginRedefinirSenhaRoute: LoginRedefinirSenhaRoute,
-}
-
-const LoginRouteWithChildren = LoginRoute._addFileChildren(LoginRouteChildren)
-
 interface MRouteChildren {
   MCapturarRoute: typeof MCapturarRoute
   MContratosRoute: typeof MContratosRoute
@@ -922,7 +932,7 @@ const rootRouteChildren: RootRouteChildren = {
   FinanceiroRoute: FinanceiroRouteWithChildren,
   InstituicaoRoute: InstituicaoRoute,
   LancamentoRoute: LancamentoRoute,
-  LoginRoute: LoginRouteWithChildren,
+  LoginRoute: LoginRoute,
   MRoute: MRouteWithChildren,
   OperacaoRoute: OperacaoRoute,
   PerfilRoute: PerfilRoute,
@@ -932,7 +942,10 @@ const rootRouteChildren: RootRouteChildren = {
   SiteRoute: SiteRoute,
   TissRoute: TissRoute,
   Fase3SlugRoute: Fase3SlugRoute,
+  LoginEsqueciSenhaRoute: LoginEsqueciSenhaRoute,
+  LoginRedefinirSenhaRoute: LoginRedefinirSenhaRoute,
   MEntrarRoute: MEntrarRoute,
+  MEsqueciSenhaRoute: MEsqueciSenhaRoute,
   ApiCaptureProcessBatchRoute: ApiCaptureProcessBatchRoute,
   ApiCaptureReportDownloadRoute: ApiCaptureReportDownloadRoute,
 }

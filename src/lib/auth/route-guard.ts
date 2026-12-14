@@ -2,6 +2,14 @@ import type { AuthContext } from "./types";
 
 /** Login do MedicFlow Go: fica DENTRO do escopo /m do app instalado (PWA). */
 export const GO_LOGIN_PATH = "/m/entrar";
+/** "Esqueci minha senha" do MedicFlow Go (também dentro do escopo /m). */
+export const GO_FORGOT_PASSWORD_PATH = "/m/esqueci-senha";
+
+const GO_PUBLIC_PATHS = [GO_LOGIN_PATH, GO_FORGOT_PASSWORD_PATH];
+
+function isGoPublicPath(pathname: string): boolean {
+  return GO_PUBLIC_PATHS.some((p) => pathname === p || pathname === `${p}/`);
+}
 
 export type RouteGuardRedirect = "/login" | "/" | typeof GO_LOGIN_PATH | "/m";
 
@@ -22,8 +30,7 @@ export function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
-    pathname === GO_LOGIN_PATH ||
-    pathname === `${GO_LOGIN_PATH}/` ||
+    isGoPublicPath(pathname) ||
     pathname === "/site" ||
     pathname.startsWith("/site/")
   );
@@ -39,7 +46,7 @@ export function safeGoNext(next: unknown): string {
   if (!isGoPath(path.split(/[?#]/)[0]!)) return "/m";
   if (path.startsWith("//") || path.includes("\\")) return "/m";
   const bare = path.split(/[?#]/)[0]!;
-  if (bare === GO_LOGIN_PATH || bare === `${GO_LOGIN_PATH}/`) return "/m";
+  if (isGoPublicPath(bare)) return "/m";
   return path;
 }
 
@@ -71,11 +78,7 @@ export function evaluateRouteGuard(pathname: string, auth: AuthContext): RouteGu
   if (auth.user && auth.profile && (pathname === "/login" || pathname === "/login/esqueci-senha")) {
     return { allowed: false, redirectTo: "/" };
   }
-  if (
-    auth.user &&
-    auth.profile &&
-    (pathname === GO_LOGIN_PATH || pathname === `${GO_LOGIN_PATH}/`)
-  ) {
+  if (auth.user && auth.profile && isGoPublicPath(pathname)) {
     return { allowed: false, redirectTo: "/m" };
   }
 

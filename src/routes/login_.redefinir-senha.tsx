@@ -3,12 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { shouldResumeGoApp } from "@/lib/mobile/go-preference";
 import { sanitizeString } from "@/lib/security/sanitize-input";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { BRANDING, brandPageTitle, defaultLogoUrl as logo } from "@/lib/assets";
 
-export const Route = createFileRoute("/login/redefinir-senha")({
+export const Route = createFileRoute("/login_/redefinir-senha")({
   head: () => ({
     meta: [
       { title: brandPageTitle("Redefinir senha") },
@@ -27,6 +28,9 @@ function ResetPasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [recoveryReady, setRecoveryReady] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  // Lido só no navegador (localStorage/tela): evita divergência com o HTML do SSR.
+  const [goUser, setGoUser] = useState(false);
+  useEffect(() => setGoUser(shouldResumeGoApp()), []);
 
   useEffect(() => {
     if (!cfg) {
@@ -97,7 +101,7 @@ function ResetPasswordPage() {
                 Link inválido ou expirado. Solicite um novo e-mail de recuperação.
               </p>
               <Link
-                to="/login/esqueci-senha"
+                to={goUser ? "/m/esqueci-senha" : "/login/esqueci-senha"}
                 search={{}}
                 className="block text-center text-sm text-primary hover:text-primary/90"
               >
@@ -136,7 +140,10 @@ function ResetPasswordPage() {
                     return;
                   }
                   await supabase.auth.signOut({ scope: "local" });
-                  await navigate({ to: "/login", search: {} });
+                  // Quem pediu a senha pelo MedicFlow Go volta ao login do Go.
+                  await navigate(
+                    goUser ? { to: "/m/entrar", search: {} } : { to: "/login", search: {} },
+                  );
                 } catch (err) {
                   setError(err instanceof Error ? err.message : "Erro ao redefinir senha.");
                 } finally {

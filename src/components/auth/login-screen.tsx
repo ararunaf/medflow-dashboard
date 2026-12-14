@@ -290,7 +290,7 @@ export function LoginScreen({
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="password">Senha</Label>
                 <Link
-                  to="/login/esqueci-senha"
+                  to={isGo ? "/m/esqueci-senha" : "/login/esqueci-senha"}
                   search={{}}
                   className="text-xs text-muted-foreground hover:text-foreground whitespace-nowrap"
                 >

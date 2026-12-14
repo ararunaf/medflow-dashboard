@@ -6,6 +6,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  GO_FORGOT_PASSWORD_PATH,
   GO_LOGIN_PATH,
   evaluateRouteGuard,
   isPublicPath,
@@ -50,6 +51,17 @@ describe("MedicFlow Go — acesso sem passar pelo painel", () => {
       allowed: false,
       redirectTo: "/m",
     });
+  });
+
+  it("'Esqueci minha senha' do Go é público e fica no escopo /m", () => {
+    assert.equal(GO_FORGOT_PASSWORD_PATH.startsWith("/m/"), true);
+    assert.equal(isPublicPath(GO_FORGOT_PASSWORD_PATH), true);
+    assert.deepEqual(evaluateRouteGuard(GO_FORGOT_PASSWORD_PATH, anonymous), { allowed: true });
+    assert.deepEqual(evaluateRouteGuard(GO_FORGOT_PASSWORD_PATH, loggedIn), {
+      allowed: false,
+      redirectTo: "/m",
+    });
+    assert.equal(safeGoNext(GO_FORGOT_PASSWORD_PATH), "/m");
   });
 
   it("logado, /m abre direto", () => {
