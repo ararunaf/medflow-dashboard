@@ -23,6 +23,8 @@ import {
   buildRiskAssessmentStoragePath,
   RISK_ASSESSMENT_FILENAME,
   buildRiskDashboardView,
+  explainRiskDashboard,
+  groupRiskCausesByRule,
   scoreGlosaRisk,
   DEFAULT_RISK_SCORING_WEIGHTS,
 } from "../../../src/lib/capture/risk/index.ts";
@@ -420,6 +422,52 @@ describe("Glosa Risk Engine — dashboard", () => {
     assert.equal(dashboard.byOperator.length, 2);
     assert.equal(dashboard.byGuideType.length, 2);
     assert.equal(dashboard.topRiskCauses.length, 1);
+  });
+});
+
+describe("Glosa Risk Engine — Como ler (explicação do dashboard)", () => {
+  // Números reais do Top 10 em produção (print de 2026-12-14).
+  const causes = [
+    { factorId: "PRC-003_contract_rule", label: "PRC-003: Regras contratuais", count: 6, totalContribution: 156 },
+    { factorId: "AUT-001_severity", label: "AUT-001: Severidade do finding", count: 3, totalContribution: 140 },
+    { factorId: "PRC-003_severity", label: "PRC-003: Severidade do finding", count: 6, totalContribution: 140 },
+    { factorId: "DIA-003_severity", label: "DIA-003: Severidade do finding", count: 3, totalContribution: 75 },
+    { factorId: "DIA-002_severity", label: "DIA-002: Severidade do finding", count: 1, totalContribution: 25 },
+    { factorId: "AUT-001_blocking", label: "AUT-001: Finding bloqueante", count: 3, totalContribution: 9 },
+    { factorId: "guide_type", label: "Tipo de guia", count: 9, totalContribution: 6 },
+    { factorId: "finding_count", label: "Quantidade de findings", count: 5, totalContribution: 5 },
+  ];
+
+  it("agrupa por regra, detecta bloqueio e risco contratual", () => {
+    const groups = groupRiskCausesByRule(causes, { "PRC-003": "TUSS fora do catálogo" });
+    assert.equal(groups[0].ruleId, "PRC-003");
+    assert.equal(groups[0].totalContribution, 296);
+    assert.equal(groups[0].lineCount, 2);
+    assert.equal(groups[0].ruleName, "TUSS fora do catálogo");
+    assert.equal(groups[0].contractDenialPct, 87);
+    const aut = groups.find((g) => g.ruleId === "AUT-001");
+    assert.equal(aut?.blocking, true);
+    assert.equal(aut?.totalContribution, 149);
+    assert.equal(groups.length, 4);
+  });
+
+  it("gera frases e sinaliza fatores de pouco peso", () => {
+    const view = buildRiskDashboardView([], causes, {
+      ruleNames: { "PRC-003": "TUSS fora do catálogo" },
+      causesSample: { sessionsAnalyzed: 12, factorsPerSession: 5 },
+    });
+    const { insights, sampleNote } = explainRiskDashboard(view);
+    assert.match(insights[0], /PRC-003 \(TUSS fora do catálogo\).*296 pontos/);
+    assert.ok(insights.some((l) => /AUT-001.*bloqueante/.test(l)));
+    assert.ok(insights.some((l) => /87% de chance de negativa/.test(l)));
+    assert.ok(insights.some((l) => /"Tipo de guia" e "Quantidade de findings" pesam pouco/.test(l)));
+    assert.match(sampleNote, /12 guia\(s\)/);
+  });
+
+  it("dashboard vazio tem mensagem amigável", () => {
+    const { insights, ruleGroups } = explainRiskDashboard(buildRiskDashboardView([], []));
+    assert.equal(ruleGroups.length, 0);
+    assert.match(insights[0], /Ainda não há guias/);
   });
 });
 

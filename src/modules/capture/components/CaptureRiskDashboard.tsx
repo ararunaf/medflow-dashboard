@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, BarChart3, ShieldAlert, TrendingUp } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, BarChart3, HelpCircle, ShieldAlert, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { RiskDashboardView } from "@/lib/capture/risk";
+// Import direto do arquivo (não do index de risk, que carrega node:crypto).
+import {
+  explainRiskDashboard,
+  RISK_FACTOR_LEGEND,
+} from "@/lib/capture/risk/engine/risk-dashboard-explainer";
 import { fetchCaptureRiskDashboard } from "../services/risk-client";
 
 function MetricCard({
@@ -25,10 +31,105 @@ function MetricCard({
   );
 }
 
+function HowToReadPanel({ dashboard }: { dashboard: RiskDashboardView }) {
+  const explanation = useMemo(() => explainRiskDashboard(dashboard), [dashboard]);
+
+  return (
+    <div
+      id="capture-risk-how-to-read"
+      className="rounded-md border border-primary/30 bg-primary/5 p-3 space-y-3 text-sm"
+      data-testid="risk-how-to-read"
+    >
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">
+          O que os dados mostram agora
+        </h3>
+        <ul className="list-disc space-y-1 pl-5" data-testid="risk-how-to-read-insights">
+          {explanation.insights.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">
+          Como ler cada linha do Top 10
+        </h3>
+        <p>
+          <span className="font-mono text-xs">PRC-003: Regras contratuais — 6× — contrib. 156</span>
+        </p>
+        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+          <li>
+            <strong className="text-foreground">Código antes dos dois-pontos</strong>: a regra de
+            auditoria que disparou. Depois dos dois-pontos: qual parte da pontuação está sendo
+            somada.
+          </li>
+          <li>
+            <strong className="text-foreground">N×</strong>: quantas vezes esse fator ficou entre os
+            de maior peso de uma guia.
+          </li>
+          <li>
+            <strong className="text-foreground">contrib.</strong>: soma dos pontos de risco desse
+            fator. Não é valor em reais nem porcentagem. A lista é ordenada por esse número.
+          </li>
+        </ul>
+      </div>
+
+      {explanation.ruleGroups.length > 0 ? (
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">
+            Total por regra
+          </h3>
+          <ul className="space-y-1" data-testid="risk-how-to-read-rules">
+            {explanation.ruleGroups.map((group) => (
+              <li
+                key={group.ruleId}
+                className="flex justify-between gap-2 rounded border bg-background px-2 py-1"
+              >
+                <span>
+                  <span className="font-mono text-xs mr-2">{group.ruleId}</span>
+                  {group.ruleName ?? ""}
+                  {group.blocking ? (
+                    <span className="ml-2 text-xs font-semibold text-red-600">bloqueante</span>
+                  ) : null}
+                </span>
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  {group.totalContribution} pontos
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">
+          Como cada fator vira pontos
+        </h3>
+        <dl className="space-y-1">
+          {RISK_FACTOR_LEGEND.map((item) => (
+            <div key={item.label}>
+              <dt className="inline font-medium">{item.label}: </dt>
+              <dd className="inline text-muted-foreground">{item.howItScores}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-1 text-muted-foreground">
+          A pontuação de cada guia vai de 0 a 100: a partir de 70 é Crítico, de 45 é Alto, de 20 é
+          Médio.
+        </p>
+      </div>
+
+      <p className="text-xs text-muted-foreground border-t pt-2">{explanation.sampleNote}</p>
+    </div>
+  );
+}
+
 export function CaptureRiskDashboard() {
   const [dashboard, setDashboard] = useState<RiskDashboardView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showHowToRead, setShowHowToRead] = useState(false);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -55,7 +156,24 @@ export function CaptureRiskDashboard() {
       <div className="flex items-center gap-2">
         <BarChart3 className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-semibold">Dashboard — Risco de Glosa</h2>
+        {dashboard ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ml-auto h-7"
+            aria-expanded={showHowToRead}
+            aria-controls="capture-risk-how-to-read"
+            onClick={() => setShowHowToRead((v) => !v)}
+            data-testid="risk-how-to-read-toggle"
+          >
+            <HelpCircle />
+            {showHowToRead ? "Fechar" : "Como ler"}
+          </Button>
+        ) : null}
       </div>
+
+      {dashboard && showHowToRead ? <HowToReadPanel dashboard={dashboard} /> : null}
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 

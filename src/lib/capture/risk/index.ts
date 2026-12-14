@@ -34,6 +34,16 @@ export {
 export { scoreGlosaRisk, type RiskScorerInput, type RiskScorerResult } from "./engine/risk-scorer";
 
 export {
+  explainRiskDashboard,
+  groupRiskCausesByRule,
+  RISK_FACTOR_LEGEND,
+  type RiskDashboardExplanation,
+  type RiskCauseRuleGroup,
+} from "./engine/risk-dashboard-explainer";
+
+export {
+  RISK_DASHBOARD_SESSION_SAMPLE,
+  RISK_DASHBOARD_FACTORS_PER_SESSION,
   buildRiskDashboardView,
   extractTopRiskCauses,
   type RiskDashboardView,

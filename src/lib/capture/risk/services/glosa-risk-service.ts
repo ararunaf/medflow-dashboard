@@ -19,9 +19,12 @@ import { loadLearningMetrics } from "../../learning/infrastructure/learning-stor
 import { loadStructuredGuide } from "../../parser/infrastructure/parser-storage";
 import type { StructuredGuide } from "../../parser/types/structured-guide";
 import { getDefaultGlosaRiskEngine } from "../engine/glosa-risk-engine";
+import { getRuleById } from "../../audit/rules";
 import {
   buildRiskDashboardView,
   extractTopRiskCauses,
+  RISK_DASHBOARD_FACTORS_PER_SESSION,
+  RISK_DASHBOARD_SESSION_SAMPLE,
   type RiskDashboardView,
   type RiskSessionSummary,
 } from "../engine/risk-dashboard";
@@ -223,10 +226,12 @@ export class GlosaRiskService {
       if (summary) sessions.push(summary);
     }
 
-    for (const s of sessions.slice(0, 50)) {
+    let sessionsAnalyzed = 0;
+    for (const s of sessions.slice(0, RISK_DASHBOARD_SESSION_SAMPLE)) {
       const report = await loadRiskAssessmentReport(ctx, s.sessionId);
       if (!report) continue;
-      for (const factor of report.scoringBreakdown.slice(0, 5)) {
+      sessionsAnalyzed += 1;
+      for (const factor of report.scoringBreakdown.slice(0, RISK_DASHBOARD_FACTORS_PER_SESSION)) {
         allContributions.push({
           factorId: factor.factorId,
           label: factor.label,
@@ -236,7 +241,20 @@ export class GlosaRiskService {
     }
 
     const topCauses = extractTopRiskCauses(sessions, allContributions);
-    return buildRiskDashboardView(sessions, topCauses);
+    const ruleNames: Record<string, string> = {};
+    for (const cause of topCauses) {
+      const ruleId = /^([A-Z]{2,4}-\d{3})_/.exec(cause.factorId)?.[1];
+      if (!ruleId || ruleNames[ruleId]) continue;
+      const rule = getRuleById(ruleId);
+      if (rule) ruleNames[ruleId] = rule.name;
+    }
+    return buildRiskDashboardView(sessions, topCauses, {
+      ruleNames,
+      causesSample: {
+        sessionsAnalyzed,
+        factorsPerSession: RISK_DASHBOARD_FACTORS_PER_SESSION,
+      },
+    });
   }
 }
 

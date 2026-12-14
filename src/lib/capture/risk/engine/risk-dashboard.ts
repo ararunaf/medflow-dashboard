@@ -36,7 +36,16 @@ export type RiskDashboardView = {
   byGuideType: Array<{ guideType: string; count: number; avgRiskScore: number }>;
   topRiskCauses: RiskCauseCount[];
   recentSessions: RiskSessionSummary[];
+  /** Nome legível por ruleId presente em topRiskCauses (ex.: PRC-003 → "TUSS fora do catálogo"). */
+  ruleNames?: Record<string, string>;
+  /** Amostra usada para calcular topRiskCauses. */
+  causesSample?: { sessionsAnalyzed: number; factorsPerSession: number };
 };
+
+/** Guias mais recentes cujo relatório de risco entra no Top 10 causas. */
+export const RISK_DASHBOARD_SESSION_SAMPLE = 50;
+/** Fatores de maior peso considerados por guia no Top 10 causas. */
+export const RISK_DASHBOARD_FACTORS_PER_SESSION = 5;
 
 function aggregateByKey(
   sessions: RiskSessionSummary[],
@@ -63,6 +72,10 @@ function aggregateByKey(
 export function buildRiskDashboardView(
   sessions: RiskSessionSummary[],
   topCauses: RiskCauseCount[],
+  extras: {
+    ruleNames?: Record<string, string>;
+    causesSample?: { sessionsAnalyzed: number; factorsPerSession: number };
+  } = {},
 ): RiskDashboardView {
   const levelCount = (level: RiskLevel) =>
     sessions.filter((s) => s.overallRiskLevel === level).length;
@@ -96,6 +109,8 @@ export function buildRiskDashboardView(
     recentSessions: [...sessions]
       .sort((a, b) => b.assessedAt.localeCompare(a.assessedAt))
       .slice(0, 20),
+    ...(extras.ruleNames ? { ruleNames: extras.ruleNames } : {}),
+    ...(extras.causesSample ? { causesSample: extras.causesSample } : {}),
   };
 }
 
