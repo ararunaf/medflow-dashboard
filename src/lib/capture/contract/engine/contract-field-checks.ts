@@ -167,7 +167,9 @@ export function evaluateContractRuleChecks(
   };
 
   for (const rule of rules) {
-    if (rule.origin !== "ai_approved") continue;
+    if (rule.origin !== "ai_approved" && rule.origin !== "standard_template") continue;
+    // Contrato padrão (modelo): orienta, mas não bloqueia — não é o contrato real.
+    const isTemplate = rule.origin === "standard_template";
     const check = resolveRuleCheck(rule);
     const ref = clauseRef(rule);
     const id = shortId(rule.ruleId);
@@ -406,6 +408,12 @@ export function evaluateContractRuleChecks(
       findingKey ??= `${base.ruleId}:${base.field}`;
       findings.push({
         ...base,
+        ...(isTemplate
+          ? {
+              blocking: false,
+              message: `${base.message} [Contrato padrão/modelo — cadastre o contrato real da operadora para confirmar.]`,
+            }
+          : {}),
         status: "open",
         source: "contract",
         confidence: fieldConfidence(ctx, confidenceField),
@@ -423,6 +431,7 @@ export function evaluateContractRuleChecks(
       detail: ev.detail,
       ...(findingKey ? { findingKey } : {}),
       ...(ev.field ? { field: ev.field } : {}),
+      ...(isTemplate ? { standardTemplate: true } : {}),
     });
   }
   return { results, findings };

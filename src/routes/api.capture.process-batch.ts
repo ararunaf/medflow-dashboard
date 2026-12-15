@@ -17,6 +17,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getAdminSupabase } from "@/lib/server/supabase-admin";
 import { runCapturePipelineBatch } from "@/lib/capture/infrastructure/capture-pipeline-runtime";
+import { bindServerTissCatalogStore } from "@/lib/server/tiss-catalog-backend";
 
 const BATCH_TIME_BUDGET_MS = 8_000;
 const BATCH_CONCURRENCY = 6;
@@ -49,6 +50,14 @@ async function handleProcessBatch({ request }: { request: Request }): Promise<Re
   }
 
   const startedAt = Date.now();
+  // Auditoria só depois do catálogo TUSS oficial carregado: com o seed mínimo
+  // (~12 códigos) quase todo procedimento sairia como "não encontrado".
+  try {
+    await bindServerTissCatalogStore();
+  } catch (error) {
+    console.error("[capture-batch] catálogo TUSS indisponível — fila adiada.", error);
+    return Response.json({ ok: false, error: "tiss_catalog_unavailable" }, { status: 503 });
+  }
   const { processed } = await runCapturePipelineBatch(client, {
     budgetMs: BATCH_TIME_BUDGET_MS,
     concurrency: BATCH_CONCURRENCY,

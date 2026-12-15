@@ -59,4 +59,6 @@ export type ContractRuleCheckResult = {
   /** Achado gerado quando não conforme (mesma chave ruleId:field usada pelo portão de aprovação). */
   findingKey?: string;
   field?: string;
+  /** Cláusula do contrato padrão (modelo), não do contrato real da operadora. */
+  standardTemplate?: boolean;
 };

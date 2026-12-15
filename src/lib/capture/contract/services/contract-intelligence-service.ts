@@ -72,6 +72,8 @@ export class ContractIntelligenceService {
       const { report } = this.engine.enrich(guide, auditReport.findings, {
         sessionId,
         tenantId: ctx.tenantId,
+        // Guias do SysClinicall: contrato padrão (modelo) até o real ser cadastrado.
+        applyStandardContract: isIntegrationGuide(metadata),
       });
 
       const enrichmentDurationMs = Date.now() - start;
@@ -195,4 +197,15 @@ export async function getCaptureContractIntelligenceReport(
   sessionId: string,
 ): Promise<ContractIntelligenceReport | null> {
   return getDefaultContractIntelligenceService().getContractIntelligenceReport(ctx, sessionId);
+}
+
+/** Guia recebida pela API de integração (SysClinicall) — ver scp-guide-ingest-service. */
+function isIntegrationGuide(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== "object") return false;
+  const integration = (metadata as Record<string, unknown>).integration;
+  return (
+    !!integration &&
+    typeof integration === "object" &&
+    (integration as Record<string, unknown>).source === "sysclinicallpro"
+  );
 }

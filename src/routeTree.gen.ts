@@ -46,10 +46,13 @@ import { Route as MEsqueciSenhaRouteImport } from './routes/m_.esqueci-senha'
 import { Route as PlantoesShiftIdRouteImport } from './routes/plantoes.$shiftId'
 import { Route as ApiCaptureProcessBatchRouteImport } from './routes/api.capture.process-batch'
 import { Route as ApiCaptureReportDownloadRouteImport } from './routes/api.capture.report-download'
+import { Route as ApiV1GuidesRouteImport } from './routes/api.v1.guides'
+import { Route as ApiV1HealthRouteImport } from './routes/api.v1.health'
 import { Route as CapturaRevisaoSessionIdRouteImport } from './routes/captura/revisao.$sessionId'
 import { Route as ContratosRevisaoContractIdRouteImport } from './routes/contratos/revisao.$contractId'
 import { Route as MContratoContractIdRouteImport } from './routes/m.contrato.$contractId'
 import { Route as MGuiaSessionIdRouteImport } from './routes/m.guia.$sessionId'
+import { Route as ApiV1GuidesIdRouteImport } from './routes/api.v1.guides.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -241,6 +244,16 @@ const ApiCaptureReportDownloadRoute =
     path: '/api/capture/report-download',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1GuidesRoute = ApiV1GuidesRouteImport.update({
+  id: '/api/v1/guides',
+  path: '/api/v1/guides',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1HealthRoute = ApiV1HealthRouteImport.update({
+  id: '/api/v1/health',
+  path: '/api/v1/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CapturaRevisaoSessionIdRoute = CapturaRevisaoSessionIdRouteImport.update({
   id: '/revisao/$sessionId',
   path: '/revisao/$sessionId',
@@ -261,6 +274,11 @@ const MGuiaSessionIdRoute = MGuiaSessionIdRouteImport.update({
   id: '/guia/$sessionId',
   path: '/guia/$sessionId',
   getParentRoute: () => MRoute,
+} as any)
+const ApiV1GuidesIdRoute = ApiV1GuidesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiV1GuidesRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -301,10 +319,13 @@ export interface FileRoutesByFullPath {
   '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
+  '/api/v1/guides': typeof ApiV1GuidesRouteWithChildren
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
   '/m/contrato/$contractId': typeof MContratoContractIdRoute
   '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
+  '/api/v1/guides/$id': typeof ApiV1GuidesIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -343,10 +364,13 @@ export interface FileRoutesByTo {
   '/m': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
+  '/api/v1/guides': typeof ApiV1GuidesRouteWithChildren
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
   '/m/contrato/$contractId': typeof MContratoContractIdRoute
   '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
+  '/api/v1/guides/$id': typeof ApiV1GuidesIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -387,10 +411,13 @@ export interface FileRoutesById {
   '/m/': typeof MIndexRoute
   '/api/capture/process-batch': typeof ApiCaptureProcessBatchRoute
   '/api/capture/report-download': typeof ApiCaptureReportDownloadRoute
+  '/api/v1/guides': typeof ApiV1GuidesRouteWithChildren
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/captura/revisao/$sessionId': typeof CapturaRevisaoSessionIdRoute
   '/contratos/revisao/$contractId': typeof ContratosRevisaoContractIdRoute
   '/m/contrato/$contractId': typeof MContratoContractIdRoute
   '/m/guia/$sessionId': typeof MGuiaSessionIdRoute
+  '/api/v1/guides/$id': typeof ApiV1GuidesIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -432,10 +459,13 @@ export interface FileRouteTypes {
     | '/m/'
     | '/api/capture/process-batch'
     | '/api/capture/report-download'
+    | '/api/v1/guides'
+    | '/api/v1/health'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
     | '/m/contrato/$contractId'
     | '/m/guia/$sessionId'
+    | '/api/v1/guides/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -474,10 +504,13 @@ export interface FileRouteTypes {
     | '/m'
     | '/api/capture/process-batch'
     | '/api/capture/report-download'
+    | '/api/v1/guides'
+    | '/api/v1/health'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
     | '/m/contrato/$contractId'
     | '/m/guia/$sessionId'
+    | '/api/v1/guides/$id'
   id:
     | '__root__'
     | '/'
@@ -517,10 +550,13 @@ export interface FileRouteTypes {
     | '/m/'
     | '/api/capture/process-batch'
     | '/api/capture/report-download'
+    | '/api/v1/guides'
+    | '/api/v1/health'
     | '/captura/revisao/$sessionId'
     | '/contratos/revisao/$contractId'
     | '/m/contrato/$contractId'
     | '/m/guia/$sessionId'
+    | '/api/v1/guides/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -551,6 +587,8 @@ export interface RootRouteChildren {
   MEsqueciSenhaRoute: typeof MEsqueciSenhaRoute
   ApiCaptureProcessBatchRoute: typeof ApiCaptureProcessBatchRoute
   ApiCaptureReportDownloadRoute: typeof ApiCaptureReportDownloadRoute
+  ApiV1GuidesRoute: typeof ApiV1GuidesRouteWithChildren
+  ApiV1HealthRoute: typeof ApiV1HealthRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -814,6 +852,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCaptureReportDownloadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/guides': {
+      id: '/api/v1/guides'
+      path: '/api/v1/guides'
+      fullPath: '/api/v1/guides'
+      preLoaderRoute: typeof ApiV1GuidesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/health': {
+      id: '/api/v1/health'
+      path: '/api/v1/health'
+      fullPath: '/api/v1/health'
+      preLoaderRoute: typeof ApiV1HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/captura/revisao/$sessionId': {
       id: '/captura/revisao/$sessionId'
       path: '/revisao/$sessionId'
@@ -841,6 +893,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/m/guia/$sessionId'
       preLoaderRoute: typeof MGuiaSessionIdRouteImport
       parentRoute: typeof MRoute
+    }
+    '/api/v1/guides/$id': {
+      id: '/api/v1/guides/$id'
+      path: '/$id'
+      fullPath: '/api/v1/guides/$id'
+      preLoaderRoute: typeof ApiV1GuidesIdRouteImport
+      parentRoute: typeof ApiV1GuidesRoute
     }
   }
 }
@@ -920,6 +979,18 @@ const PlantoesRouteWithChildren = PlantoesRoute._addFileChildren(
   PlantoesRouteChildren,
 )
 
+interface ApiV1GuidesRouteChildren {
+  ApiV1GuidesIdRoute: typeof ApiV1GuidesIdRoute
+}
+
+const ApiV1GuidesRouteChildren: ApiV1GuidesRouteChildren = {
+  ApiV1GuidesIdRoute: ApiV1GuidesIdRoute,
+}
+
+const ApiV1GuidesRouteWithChildren = ApiV1GuidesRoute._addFileChildren(
+  ApiV1GuidesRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AjudaRoute: AjudaRoute,
@@ -948,6 +1019,8 @@ const rootRouteChildren: RootRouteChildren = {
   MEsqueciSenhaRoute: MEsqueciSenhaRoute,
   ApiCaptureProcessBatchRoute: ApiCaptureProcessBatchRoute,
   ApiCaptureReportDownloadRoute: ApiCaptureReportDownloadRoute,
+  ApiV1GuidesRoute: ApiV1GuidesRouteWithChildren,
+  ApiV1HealthRoute: ApiV1HealthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -31,7 +31,13 @@ import { runCaptureRiskViaEnterprise } from "./process-risk-via-enterprise";
 import { runCaptureFieldAuditViaEnterprise } from "./process-field-audit-via-enterprise";
 import { runCaptureCorrectionViaEnterprise } from "./process-correction-via-enterprise";
 
-export type CaptureOperationalPipelineMode = "full" | "retry-upload";
+/**
+ * - full: OCR → parser → auditoria completa (documento enviado por foto/arquivo).
+ * - retry-upload: refaz OCR + parser.
+ * - structured: guia que já chega estruturada (API /v1 do SysClinicallPro) —
+ *   a guia estruturada é gravada na ingestão; aqui roda só a auditoria.
+ */
+export type CaptureOperationalPipelineMode = "full" | "retry-upload" | "structured";
 
 export type CaptureRuntimeBindingProbe = {
   runtimeId: string;
@@ -165,6 +171,11 @@ export async function runCaptureOperationalPipelineBound(
     return;
   }
 
+  if (mode === "structured") {
+    await runCaptureAuditChain(ctx, sessionId);
+    return;
+  }
+
   try {
     await runCaptureOcrViaEnterprise(ctx, sessionId);
     try {
@@ -174,35 +185,45 @@ export async function runCaptureOperationalPipelineBound(
       } catch {
         /* falha do fallback semântico registrada em metadata — parser permanece válido */
       }
-      try {
-        await runCaptureAuditViaEnterprise(ctx, sessionId);
-        try {
-          await runCaptureContractViaEnterprise(ctx, sessionId);
-          try {
-            await runCaptureRiskViaEnterprise(ctx, sessionId);
-            try {
-              await runCaptureFieldAuditViaEnterprise(ctx, sessionId);
-            } catch {
-              /* falha do Field Audit Agent registrada em metadata — avaliação de risco permanece válida */
-            }
-            try {
-              await runCaptureCorrectionViaEnterprise(ctx, sessionId);
-            } catch {
-              /* falha correção assistida registrada em metadata — avaliação de risco permanece válida */
-            }
-          } catch {
-            /* falha avaliação de risco registrada em metadata — inteligência contratual permanece válida */
-          }
-        } catch {
-          /* falha inteligência contratual registrada em metadata — auditoria permanece válida */
-        }
-      } catch {
-        /* falha auditoria registrada em metadata — parser permanece válido */
-      }
+      await runCaptureAuditChain(ctx, sessionId);
     } catch {
       /* falha parser registrada em metadata — OCR permanece válido */
     }
   } catch {
     /* falha OCR registrada em metadata — upload permanece válido */
+  }
+}
+
+/**
+ * Cadeia de auditoria (mesma para foto e guia estruturada): auditoria
+ * preventiva campo a campo → inteligência contratual (regras da operadora)
+ * → risco de glosa → Field Audit Agent (parecer por campo) → correção
+ * assistida. Cada etapa grava sua falha em metadata e não derruba as anteriores.
+ */
+async function runCaptureAuditChain(ctx: ServiceCtx, sessionId: string): Promise<void> {
+  try {
+    await runCaptureAuditViaEnterprise(ctx, sessionId);
+    try {
+      await runCaptureContractViaEnterprise(ctx, sessionId);
+      try {
+        await runCaptureRiskViaEnterprise(ctx, sessionId);
+        try {
+          await runCaptureFieldAuditViaEnterprise(ctx, sessionId);
+        } catch {
+          /* falha do Field Audit Agent registrada em metadata — avaliação de risco permanece válida */
+        }
+        try {
+          await runCaptureCorrectionViaEnterprise(ctx, sessionId);
+        } catch {
+          /* falha correção assistida registrada em metadata — avaliação de risco permanece válida */
+        }
+      } catch {
+        /* falha avaliação de risco registrada em metadata — inteligência contratual permanece válida */
+      }
+    } catch {
+      /* falha inteligência contratual registrada em metadata — auditoria permanece válida */
+    }
+  } catch {
+    /* falha auditoria registrada em metadata — parser permanece válido */
   }
 }
