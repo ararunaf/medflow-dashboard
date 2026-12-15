@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { claimAndProcessOneCapturePipelineJob } from "@/lib/capture/infrastructure/capture-pipeline-runtime";
+import { bindServerTissCatalogStore } from "@/lib/server/tiss-catalog-backend";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..", "..", "..");
@@ -85,6 +86,9 @@ async function main() {
   console.log(
     `[capture-pipeline-worker] iniciado (${workerId}, poll=${pollIntervalMs}ms, once=${once})`,
   );
+  // Catálogo TUSS oficial antes de auditar (sem ele fica o seed de ~12 códigos).
+  const catalog = await bindServerTissCatalogStore();
+  console.log(`[capture-pipeline-worker] catálogo TUSS: ${catalog?.proceduresLoaded ?? 0} códigos`);
 
   for (;;) {
     const claimed = await pollOnce(client, workerId);

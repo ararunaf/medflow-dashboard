@@ -24,6 +24,20 @@ import {
 } from "../../../src/lib/integrations/scp/scp-api-auth.ts";
 import { isAllowedAttachmentUrl } from "../../../src/lib/integrations/scp/scp-guide-ingest-service.ts";
 import { PreventiveAuditEngine } from "../../../src/lib/capture/audit/index.ts";
+import { ContractIntelligenceEngine } from "../../../src/lib/capture/contract/engine/contract-intelligence-engine.ts";
+import { ContractKnowledgeEngine } from "../../../src/lib/capture/contract/engine/contract-knowledge-engine.ts";
+import { ContractKnowledgeRegistryStore } from "../../../src/lib/capture/contract/registry/contract-knowledge-registry.ts";
+import { STANDARD_CONTRACT_ID } from "../../../src/lib/capture/contract/registry/default-contract-rules.ts";
+import { evaluateGuideConformity } from "../../../src/lib/capture/review/conformity.ts";
+import {
+  ensureCaptureTissKnowledge,
+  isTussInCatalogFromEnterprise,
+  resetCaptureTissKnowledgeForTests,
+} from "../../../src/lib/capture/enterprise/tiss-knowledge-gateway.ts";
+import {
+  applyRealTissProcedures,
+  markEnterpriseTissCatalogHydrated,
+} from "../../../src/lib/enterprise/tiss-catalog/store/enterprise-tiss-catalog-store.ts";
 
 const CONSULTA = {
   guide_type: "consulta",
@@ -244,7 +258,7 @@ describe("situação devolvida ao SCP", () => {
       parsed({ ...CONSULTA, patient: { name: "Joana Pereira Lima" } }),
     );
     const { report } = await new PreventiveAuditEngine().auditAsync(g);
-    const out = presentScpGuide({
+    const out: any = presentScpGuide({
       session: {
         ...base,
         metadata: {
@@ -362,5 +376,155 @@ describe("anexos: só URL assinada do Storage do Supabase", () => {
     assert.equal(isAllowedAttachmentUrl("https://abc.supabase.co/rest/v1/profiles"), false);
     assert.equal(isAllowedAttachmentUrl("http://abc.supabase.co/storage/v1/object/sign/x"), false);
     assert.equal(isAllowedAttachmentUrl("https://169.254.169.254/latest"), false);
+  });
+});
+
+describe("contrato padrão (modelo Bradesco Saúde) nas guias do SCP", () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const sadt = (over: Record<string, unknown> = {}) =>
+    buildStructuredGuideFromScp(
+      parsed({
+        ...CONSULTA,
+        guide_type: "sadt",
+        attendance_date: today,
+        insurance: { ans_code: "005711", name: "BRADESCO SAÚDE" },
+        tiss: { ...CONSULTA.tiss, cid: null, authorization_password: null, ...over },
+      }),
+    );
+
+  it("sem contrato real: aplica o modelo e aponta CID e senha sem bloquear", async () => {
+    const guide = sadt();
+    const { report: audit } = await new PreventiveAuditEngine().auditAsync(guide);
+    const { report } = new ContractIntelligenceEngine().enrich(guide, audit.findings, {
+      applyStandardContract: true,
+    });
+    assert.equal(report.context.contract.contractId, STANDARD_CONTRACT_ID);
+    assert.equal(report.context.contract.resolved, false);
+    const pad = (report.ruleChecks ?? []).filter((r) => r.ruleId.startsWith("CTR-PAD-"));
+    assert.equal(pad.length, 4);
+    assert.ok(pad.every((r) => r.standardTemplate === true));
+    const byId = Object.fromEntries(pad.map((r) => [r.ruleId, r.outcome]));
+    assert.equal(byId["CTR-PAD-001"], "conforme");
+    assert.equal(byId["CTR-PAD-002"], "conforme");
+    assert.equal(byId["CTR-PAD-004"], "nao_conforme");
+    const contractFindings = report.findings
+      .map((e) => e.finding)
+      .filter((f) => f.source === "contract");
+    // A auditoria genérica já pode ter apontado o campo; os que o modelo acrescenta não bloqueiam.
+    assert.ok(contractFindings.every((f) => f.blocking === false));
+    assert.ok(contractFindings.every((f) => f.message.includes("Contrato padrão")));
+  });
+
+  it("guia com CID e senha: modelo conforme", async () => {
+    const guide = sadt({ cid: "Z34.0", authorization_password: "A7731" });
+    const { report: audit } = await new PreventiveAuditEngine().auditAsync(guide);
+    const { report } = new ContractIntelligenceEngine().enrich(guide, audit.findings, {
+      applyStandardContract: true,
+    });
+    const pad = (report.ruleChecks ?? []).filter((r) => r.ruleId.startsWith("CTR-PAD-"));
+    assert.ok(
+      pad.every((r) => r.outcome === "conforme"),
+      JSON.stringify(pad),
+    );
+  });
+
+  it("sem a opção (guias de outros clientes): modelo não entra", async () => {
+    const guide = sadt();
+    const { report: audit } = await new PreventiveAuditEngine().auditAsync(guide);
+    const { report } = new ContractIntelligenceEngine().enrich(guide, audit.findings);
+    assert.ok(!(report.ruleChecks ?? []).some((r) => r.ruleId.startsWith("CTR-PAD-")));
+  });
+
+  it("contrato real aprovado para a operadora: modelo sai", () => {
+    const registry = new ContractKnowledgeRegistryStore();
+    registry.registerTenantVersion({
+      version: "real-1",
+      effectiveFrom: "2026-01-01",
+      operator: "005711",
+      contract: "BRADESCO-REAL",
+      rules: [
+        {
+          ruleId: "AI-REAL-1",
+          operator: "005711",
+          contract: "BRADESCO-REAL",
+          guideType: "*",
+          procedureType: "*",
+          priority: 100,
+          description: "Prazo de 60 dias",
+          justification: "",
+          legalReference: "",
+          businessReference: "Contrato Bradesco — cl. 9",
+          severity: "alto",
+          origin: "ai_approved",
+          check: { kind: "submission_deadline", days: 60, businessDays: false },
+        },
+      ],
+    });
+    const engine = new ContractKnowledgeEngine(registry);
+    const ctx = engine.buildContext(sadt(), { applyStandardContract: true });
+    assert.ok(ctx.applicableRules.some((r) => r.ruleId === "AI-REAL-1"));
+    assert.ok(!ctx.applicableRules.some((r) => r.origin === "standard_template"));
+  });
+
+  it("conformidade: só o modelo não vira OK — segue 'sem contrato'", async () => {
+    const guide = sadt({ cid: "Z34.0", authorization_password: "A7731" });
+    const { report: audit } = await new PreventiveAuditEngine().auditAsync(guide);
+    const { report } = new ContractIntelligenceEngine().enrich(guide, audit.findings, {
+      applyStandardContract: true,
+    });
+    const c = evaluateGuideConformity({
+      auditDone: true,
+      contractDone: true,
+      auditFindings: audit.findings,
+      contractReport: report,
+      corrections: null,
+      ruleConfirmations: {},
+      currentRuleSetFingerprint: report.ruleSetFingerprint ?? null,
+    });
+    assert.equal(c.verdict, "sem_contrato");
+  });
+
+  it("presenter avisa que a auditoria usou o contrato padrão", async () => {
+    const guide = sadt();
+    const { report: audit } = await new PreventiveAuditEngine().auditAsync(guide);
+    const { report } = new ContractIntelligenceEngine().enrich(guide, audit.findings, {
+      applyStandardContract: true,
+    });
+    const out: any = presentScpGuide({
+      session: {
+        id: "s1",
+        status: "audited",
+        created_at: "2026-12-15T00:00:00Z",
+        metadata: { integration: { source: "sysclinicallpro" } },
+      } as any,
+      audit,
+      contract: report,
+      fieldAudit: null,
+      tissGuide: null,
+      batch: null,
+    } as any);
+    assert.equal(out.audit?.contract?.standard_template, true);
+    assert.equal(out.audit?.contract?.real_contract, false);
+    assert.ok(out.audit?.contract_checks.some((c: any) => c.standard_template));
+  });
+});
+
+describe("catálogo TUSS: snapshot refeito quando a carga real chega", () => {
+  it("código fora do seed passa a ser encontrado depois da hidratação real", async () => {
+    // Mesmo store que o runtime já usa (o servidor hidrata este singleton no boot).
+    resetCaptureTissKnowledgeForTests();
+    await ensureCaptureTissKnowledge();
+    assert.equal(isTussInCatalogFromEnterprise("40304361"), false);
+
+    applyRealTissProcedures([{ code: "40304361", name: "Hemograma com contagem de plaquetas" }]);
+    markEnterpriseTissCatalogHydrated({
+      proceduresLoaded: 1,
+      cid10CodesLoaded: 0,
+      hydratedAt: new Date().toISOString(),
+      source: "test",
+    });
+    await ensureCaptureTissKnowledge();
+    assert.equal(isTussInCatalogFromEnterprise("40304361"), true);
+    resetCaptureTissKnowledgeForTests();
   });
 });

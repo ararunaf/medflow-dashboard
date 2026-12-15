@@ -157,7 +157,10 @@ export function evaluateGuideConformity(input: ConformityInput): GuideConformity
   const openKeys = new Set(openFindings.map((f) => f.key));
 
   // --- Cláusulas do contrato.
-  const ruleChecks: ConformityRuleCheck[] = (report?.ruleChecks ?? []).map((r) => {
+  // Cláusulas do contrato padrão (modelo) não contam no veredito: sem contrato
+  // real a guia segue "sem contrato"; os achados do modelo aparecem como pendências.
+  const realChecks = (report?.ruleChecks ?? []).filter((r) => !r.standardTemplate);
+  const ruleChecks: ConformityRuleCheck[] = realChecks.map((r) => {
     if (r.outcome === "nao_conforme") {
       const stillOpen = r.findingKey
         ? openKeys.has(r.findingKey)

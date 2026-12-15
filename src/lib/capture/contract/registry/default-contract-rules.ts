@@ -306,6 +306,102 @@ const UNIMED_CONFLICT_RULE: ContractRule = {
   estimatedFinancialImpactCents: 5000,
 };
 
+/**
+ * CONTRATO PADRÃO (MODELO) — baseado nas exigências usuais da Bradesco Saúde
+ * (registro ANS 005711), a operadora de maior porte entre as conveniadas da
+ * COOPEGO-CE. NÃO é o contrato real de nenhuma operadora: vale só para guias
+ * recebidas por integração (SysClinicall) enquanto a operadora da guia não tem
+ * cláusulas aprovadas a partir do contrato real (Contratos → estudar com IA).
+ * Os achados dele orientam, mas não bloqueiam a guia.
+ */
+export const STANDARD_CONTRACT_ID = "PADRAO-MODELO-BRADESCO-SAUDE";
+export const STANDARD_CONTRACT_VERSION = "2026.12-modelo";
+export const STANDARD_CONTRACT_NAME =
+  "Contrato padrão (modelo Bradesco Saúde) — substitua pelo contrato real da operadora";
+const STANDARD_REFERENCE = "Contrato padrão (modelo) — confirme no contrato real da operadora";
+
+const standardRule = (
+  rule: Omit<
+    ContractRule,
+    "operator" | "contract" | "origin" | "businessReference" | "procedureType"
+  >,
+): ContractRule => ({
+  ...rule,
+  operator: "*",
+  contract: STANDARD_CONTRACT_ID,
+  procedureType: "*",
+  origin: "standard_template",
+  businessReference: STANDARD_REFERENCE,
+});
+
+export const STANDARD_CONTRACT_RULES: ContractRule[] = [
+  standardRule({
+    ruleId: "CTR-PAD-001",
+    guideType: "*",
+    priority: 100,
+    description:
+      "Identificação completa: registro ANS, carteirinha, CRM do executante e código TUSS",
+    justification:
+      "Sem registro ANS da operadora, carteirinha do beneficiário, CRM do executante e código TUSS a operadora não processa a guia (glosa administrativa).",
+    legalReference: "RN 305/2012 ANS — Padrão TISS",
+    severity: "critico",
+    auditFields: [
+      "operator_ans_code",
+      "beneficiary_card_number",
+      "executing_crm",
+      "procedure_code",
+    ],
+    baseDenialRisk: 95,
+    estimatedFinancialImpactCents: 30000,
+    check: {
+      kind: "required_fields",
+      fields: ["operator_ans_code", "beneficiary_card_number", "executing_crm", "procedure_code"],
+    },
+  }),
+  standardRule({
+    ruleId: "CTR-PAD-002",
+    guideType: "*",
+    priority: 90,
+    description: "Apresentação da guia em até 90 dias do atendimento",
+    justification:
+      "Prazo de apresentação mais comum nos contratos de credenciamento; guia apresentada fora do prazo é glosada por decurso de prazo.",
+    legalReference: "Contrato de credenciamento — prazo de apresentação de contas",
+    severity: "alto",
+    auditFields: ["attendance_date"],
+    baseDenialRisk: 80,
+    estimatedFinancialImpactCents: 25000,
+    check: { kind: "submission_deadline", days: 90, businessDays: false },
+  }),
+  standardRule({
+    ruleId: "CTR-PAD-003",
+    guideType: "guia_sadt",
+    priority: 85,
+    description: "SP/SADT exige senha de autorização prévia",
+    justification:
+      "Exames e terapias em SP/SADT costumam exigir autorização prévia (senha) da operadora.",
+    legalReference: "Lei 9.656/98 Art. 12",
+    severity: "alto",
+    auditFields: ["authorization_password"],
+    baseDenialRisk: 85,
+    estimatedFinancialImpactCents: 50000,
+    check: { kind: "requires_authorization", procedureCodes: [], guideTypes: ["guia_sadt"] },
+  }),
+  standardRule({
+    ruleId: "CTR-PAD-004",
+    guideType: "guia_sadt",
+    priority: 80,
+    description: "SP/SADT exige CID-10 da indicação clínica",
+    justification:
+      "Sem o CID-10 a operadora não valida a pertinência do exame ou terapia solicitada.",
+    legalReference: "Manual TISS — Grupo diagnóstico",
+    severity: "alto",
+    auditFields: ["cid_code"],
+    baseDenialRisk: 70,
+    estimatedFinancialImpactCents: 15000,
+    check: { kind: "required_fields", fields: ["cid_code"], guideTypes: ["guia_sadt"] },
+  }),
+];
+
 export const DEFAULT_CONTRACT_RULES: ContractRule[] = [
   ...UNIMED_RULES_V1,
   UNIMED_CONFLICT_RULE,

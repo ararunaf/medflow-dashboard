@@ -154,7 +154,12 @@ export function presentScpGuide(input: PresenterInput): JsonObject {
     outcome: c.outcome,
     detail: c.detail,
     field: c.field ?? null,
+    standard_template: c.standardTemplate === true,
   }));
+  const ctxContract = input.contract?.context?.contract ?? null;
+  const usesStandard = (input.contract?.appliedRules ?? []).some(
+    (r) => r.origin === "standard_template",
+  );
 
   const opinions = (input.fieldAudit?.opinions ?? []).map((o) => ({
     field: o.field,
@@ -199,6 +204,16 @@ export function presentScpGuide(input: PresenterInput): JsonObject {
             ? (input.contract.ruleChecks?.length ?? input.contract.appliedRules.length)
             : null,
           findings,
+          contract: input.contract
+            ? {
+                id: ctxContract?.contractId ?? null,
+                name: ctxContract?.contractName ?? null,
+                version: ctxContract?.registryVersion ?? null,
+                // true = auditado pelo contrato padrão (modelo), não pelo contrato real.
+                standard_template: usesStandard,
+                real_contract: ctxContract?.resolved === true && !usesStandard,
+              }
+            : null,
           contract_checks: contractChecks,
           field_opinions: opinions,
           audited_at: audit.auditedAt,

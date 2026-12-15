@@ -25,6 +25,12 @@ import {
   ContractKnowledgeRegistryStore,
   getDefaultContractRegistry,
 } from "../registry/contract-knowledge-registry";
+import {
+  STANDARD_CONTRACT_ID,
+  STANDARD_CONTRACT_NAME,
+  STANDARD_CONTRACT_RULES,
+  STANDARD_CONTRACT_VERSION,
+} from "../registry/default-contract-rules";
 
 export const CONTRACT_ENGINE_VERSION = "contract_knowledge_v1";
 
@@ -46,6 +52,11 @@ export type ContractKnowledgeEngineOptions = {
   tenantId?: string;
   registry?: ContractKnowledgeRegistryStore;
   referenceDate?: Date;
+  /**
+   * Aplica o contrato padrão (modelo) quando a operadora não tem cláusulas
+   * aprovadas do contrato real — usado nas guias recebidas por integração.
+   */
+  applyStandardContract?: boolean;
 };
 
 export class ContractKnowledgeEngine {
@@ -134,6 +145,9 @@ export class ContractKnowledgeEngine {
     } else {
       candidateRules = this.registry.getGenericRules();
     }
+    if (this.usesStandardContract(candidateRules, options)) {
+      candidateRules = [...candidateRules, ...STANDARD_CONTRACT_RULES];
+    }
 
     const filtered = candidateRules.filter((rule) => {
       if (rule.guideType !== "*" && rule.guideType !== attendanceType.guideType) {
@@ -167,7 +181,7 @@ export class ContractKnowledgeEngine {
         rule.procedureType,
         // Cada regra aprovada por humano é uma cláusula distinta do contrato —
         // não "concorre" com outra aprovada que caia na mesma categoria.
-        rule.origin === "ai_approved" ? rule.ruleId : "",
+        rule.origin === "ai_approved" || rule.origin === "standard_template" ? rule.ruleId : "",
       ].join("|");
 
       const existing = byKey.get(key);
@@ -187,14 +201,33 @@ export class ContractKnowledgeEngine {
     };
   }
 
+  /** Contrato padrão vale só se pedido e se não há cláusula aprovada do contrato real. */
+  private usesStandardContract(
+    candidateRules: readonly ContractRule[],
+    options: ContractKnowledgeEngineOptions,
+  ): boolean {
+    return (
+      options.applyStandardContract === true &&
+      !candidateRules.some((r) => r.origin === "ai_approved")
+    );
+  }
+
   buildContext(
     guide: StructuredGuide,
     options: ContractKnowledgeEngineOptions = {},
   ): ContractResolutionContext {
     const operator = this.resolveOperator(guide);
-    const contract = this.resolveContract(operator, options);
     const attendanceType = this.resolveAttendanceType(guide);
     const { rules, conflictsResolved } = this.locateApplicableRules(guide, options);
+    const contract: ContractResolution = rules.some((r) => r.origin === "standard_template")
+      ? {
+          contractId: STANDARD_CONTRACT_ID,
+          contractName: STANDARD_CONTRACT_NAME,
+          registryVersion: STANDARD_CONTRACT_VERSION,
+          // Modelo, não o contrato real da operadora.
+          resolved: false,
+        }
+      : this.resolveContract(operator, options);
 
     return {
       operator,

@@ -9,6 +9,7 @@
  * sem if/switch de operadora/versão/tenant.
  */
 import { BASE_PROCEDURE_AUTHORIZATION_PACK_CODE } from "@/lib/enterprise/rule-pack-engine";
+import { getEnterpriseTissCatalogHydrationSummary } from "@/lib/enterprise/tiss-catalog/store";
 import { resolveCaptureEnterpriseRuntime } from "./resolve-enterprise-runtime";
 
 export type CaptureTissKnowledgeSnapshot = {
@@ -30,7 +31,19 @@ export type CaptureTissKnowledgeSnapshot = {
 const DEFAULT_VERSION_CODE = "tiss-4.01.00";
 
 let snapshot: CaptureTissKnowledgeSnapshot | null = null;
+/**
+ * Carga do catálogo (TUSS oficial do Supabase) vista quando o snapshot foi
+ * montado. O catálogo real hidrata em segundo plano no boot; um snapshot
+ * montado antes disso tem só o seed (~12 códigos) e acusaria "TUSS não
+ * encontrado" para quase tudo — então é refeito quando a carga real chega.
+ */
+let snapshotCatalogHydratedAt: string | null = null;
+
+function currentCatalogHydratedAt(): string | null {
+  return getEnterpriseTissCatalogHydrationSummary()?.hydratedAt ?? null;
+}
 let hydratePromise: Promise<CaptureTissKnowledgeSnapshot> | null = null;
+let hydratePromiseCatalogAt: string | null = null;
 
 function normalizeTussCode(code: string): string {
   return code.replace(/\D/g, "").padStart(8, "0");
@@ -153,6 +166,7 @@ async function hydrateFromEnterprise(): Promise<CaptureTissKnowledgeSnapshot> {
   };
 
   snapshot = next;
+  snapshotCatalogHydratedAt = currentCatalogHydratedAt();
   return next;
 }
 
@@ -161,8 +175,11 @@ async function hydrateFromEnterprise(): Promise<CaptureTissKnowledgeSnapshot> {
  * Idempotente e seguro para chamadas concorrentes.
  */
 export async function hydrateCaptureTissKnowledgeFromEnterprise(): Promise<CaptureTissKnowledgeSnapshot> {
-  if (snapshot) return snapshot;
-  if (!hydratePromise) {
+  const catalogAt = currentCatalogHydratedAt();
+  if (snapshot && snapshotCatalogHydratedAt === catalogAt) return snapshot;
+  // Promise em voo de uma carga anterior do catálogo não serve: refaz.
+  if (!hydratePromise || hydratePromiseCatalogAt !== catalogAt) {
+    hydratePromiseCatalogAt = catalogAt;
     hydratePromise = hydrateFromEnterprise().catch((error) => {
       hydratePromise = null;
       throw error;
@@ -192,6 +209,8 @@ export function getCaptureTissKnowledgeSnapshot(): CaptureTissKnowledgeSnapshot 
 /** Testes — limpa snapshot (ex.: após resetEnterpriseRuntimeForTests). */
 export function resetCaptureTissKnowledgeForTests(): void {
   snapshot = null;
+  snapshotCatalogHydratedAt = null;
+  hydratePromiseCatalogAt = null;
   hydratePromise = null;
 }
 
