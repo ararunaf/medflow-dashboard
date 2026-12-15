@@ -11,7 +11,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -95,5 +95,47 @@ describe("F1-S2 hierarquia multi-entidade — integração (Supabase)", () => {
 
     const guides = await client.from("tiss_guides").select("id, hospital_id").limit(1);
     assert.equal(guides.error, null, guides.error?.message);
+  });
+});
+
+describe("Hardening 2026-12-14 — RLS de hospitals/professionals e FKs compostas", () => {
+  const migrationsDir = join(here, "../../../supabase/migrations");
+  const fix = readFileSync(
+    join(migrationsDir, "20261214120000_hospitals_professionals_rls_and_composite_fk_set_null.sql"),
+    "utf8",
+  );
+
+  it("remove a policy FOR ALL de qualquer membro e separa leitura de escrita de gestor", () => {
+    for (const table of ["hospitals", "professionals"]) {
+      assert.ok(fix.includes(`DROP POLICY IF EXISTS ${table}_tenant_isolation ON public.${table}`));
+      assert.ok(fix.includes(`CREATE POLICY ${table}_select_tenant`));
+      const write = fix.split(`CREATE POLICY ${table}_write_manager`)[1]?.split(";")[0] ?? "";
+      assert.ok(write, `esperava policy de escrita para ${table}`);
+      assert.match(write, /USING \([^;]*is_operational_manager\(\)\)/);
+      assert.match(write, /WITH CHECK \([^;]*is_operational_manager\(\)\)/);
+    }
+  });
+
+  it("nenhuma FK composta com ON DELETE SET NULL fica sem lista de colunas", () => {
+    const fixedBy = new Set<string>();
+    for (const m of fix.matchAll(/\('\w+',\s*'(\w+)',\s*'\w+',\s*'\w+'\)/g)) fixedBy.add(m[1]);
+    const workGroupFix = readFileSync(
+      join(migrationsDir, "20260903150000_fix_work_group_fk_set_null.sql"),
+      "utf8",
+    );
+    for (const m of workGroupFix.matchAll(/ADD CONSTRAINT (\w+)[\s\S]*?SET NULL \(\w+\)/g)) {
+      fixedBy.add(m[1]);
+    }
+
+    const broken: string[] = [];
+    for (const file of readdirSync(migrationsDir).sort()) {
+      const sql = readFileSync(join(migrationsDir, file), "utf8");
+      const re =
+        /CONSTRAINT\s+(\w+)\s+FOREIGN KEY\s*\(([^)]*)\)\s*REFERENCES\s+[\w.]+\s*\([^)]*\)\s*ON DELETE SET NULL(?!\s*\()/gi;
+      for (const m of sql.matchAll(re)) {
+        if (m[2].includes(",") && !fixedBy.has(m[1])) broken.push(`${file}: ${m[1]}`);
+      }
+    }
+    assert.deepEqual(broken, [], "FK composta zeraria tenant_id ao apagar o pai");
   });
 });
