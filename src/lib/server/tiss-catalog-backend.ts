@@ -33,15 +33,46 @@ type Cid10Row = {
   chapter: string | null;
 };
 
-async function fetchTussProcedures(client: SupabaseClient): Promise<RealTissProcedureRow[]> {
-  const { data, error } = await client
-    .from("tiss_tuss_procedures")
-    .select("tuss_code, name, group_code, category, requires_authorization")
-    .eq("status", "active");
-  if (error) {
-    throw new Error(`TISS-02-DATA: falha ao ler tiss_tuss_procedures (${error.message}).`);
+/**
+ * O PostgREST devolve no máximo `max_rows` (1000) linhas por leitura: sem
+ * paginar, o catálogo ficava só com os 1000 primeiros códigos e todo CID/TUSS
+ * depois deles (ex.: Z34.0, 40304361) saía como "não encontrado no catálogo".
+ * Lê em páginas ordenadas pela PK até a página vir incompleta.
+ */
+export const CATALOG_PAGE_SIZE = 1000;
+
+export async function fetchAllActiveRows<T>(
+  client: SupabaseClient,
+  table: string,
+  columns: string,
+  orderBy: string,
+  pageSize: number = CATALOG_PAGE_SIZE,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await client
+      .from(table)
+      .select(columns)
+      .eq("status", "active")
+      .order(orderBy, { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) {
+      throw new Error(`TISS-02-DATA: falha ao ler ${table} (${error.message}).`);
+    }
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
   }
-  return ((data ?? []) as TussProcedureRow[]).map((row) => ({
+}
+
+async function fetchTussProcedures(client: SupabaseClient): Promise<RealTissProcedureRow[]> {
+  const data = await fetchAllActiveRows<TussProcedureRow>(
+    client,
+    "tiss_tuss_procedures",
+    "tuss_code, name, group_code, category, requires_authorization",
+    "tuss_code",
+  );
+  return data.map((row) => ({
     code: row.tuss_code,
     name: row.name,
     groupCode: row.group_code ?? undefined,
@@ -51,14 +82,13 @@ async function fetchTussProcedures(client: SupabaseClient): Promise<RealTissProc
 }
 
 async function fetchCid10Codes(client: SupabaseClient): Promise<RealCid10Row[]> {
-  const { data, error } = await client
-    .from("tiss_cid10_codes")
-    .select("cid_code, description, chapter")
-    .eq("status", "active");
-  if (error) {
-    throw new Error(`TISS-02-DATA: falha ao ler tiss_cid10_codes (${error.message}).`);
-  }
-  return ((data ?? []) as Cid10Row[]).map((row) => ({
+  const data = await fetchAllActiveRows<Cid10Row>(
+    client,
+    "tiss_cid10_codes",
+    "cid_code, description, chapter",
+    "cid_code",
+  );
+  return data.map((row) => ({
     code: row.cid_code,
     description: row.description,
     chapter: row.chapter ?? undefined,

@@ -57,7 +57,7 @@
     "capture:test": "npx tsx --test scripts/capture/tests/capture-infrastructure.test.ts",
     "capture:ocr:test": "npx tsx --test scripts/capture/tests/ocr-implementation.test.ts",
     "capture:parser:test": "npx tsx --test scripts/capture/tests/tiss-parser.test.ts",
-    "integrations:scp:test": "npx tsx --test scripts/integrations/tests/scp-guide-api.test.ts",
+    "integrations:scp:test": "npx tsx --test scripts/integrations/tests/scp-guide-api.test.ts scripts/integrations/tests/tiss-catalog-pagination.test.ts",
     "capture:audit:test": "npx tsx --test scripts/capture/tests/preventive-audit.test.ts",
     "capture:audit:regression:test": "npx tsx --test scripts/capture/tests/audit-regression-corpus.test.ts",
     "capture:correction:test": "npx tsx --test scripts/capture/tests/correction-assistant.test.ts",
