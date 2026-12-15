@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAllActiveRows } from "../../../src/lib/server/tiss-catalog-backend";
+import {
+  createCatalogRefresher,
+  fetchAllActiveRows,
+} from "../../../src/lib/server/tiss-catalog-backend";
 
 /** Cliente falso que, como o PostgREST, nunca devolve mais que `maxRows` linhas. */
 function fakeClient(total: number, maxRows = 1000) {
@@ -70,4 +73,77 @@ test("catálogo TISS: erro de leitura é propagado com o nome da tabela", async 
     fetchAllActiveRows(client, "tiss_tuss_procedures", "c", "c"),
     /tiss_tuss_procedures \(boom\)/,
   );
+});
+
+// ---------------------------------------------------------------- recarga automática
+
+function harness(results: Array<number | Error>) {
+  let t = 0;
+  let calls = 0;
+  const errors: unknown[] = [];
+  const refresher = createCatalogRefresher({
+    ttlMs: 600_000,
+    retryAfterMs: 60_000,
+    now: () => t,
+    onRefreshError: (e) => errors.push(e),
+    load: () => {
+      const r = results[Math.min(calls, results.length - 1)]!;
+      calls++;
+      return r instanceof Error
+        ? Promise.reject(r)
+        : Promise.resolve({ proceduresLoaded: r, cid10CodesLoaded: r });
+    },
+  });
+  return {
+    refresher,
+    errors,
+    advance: (ms: number) => (t += ms),
+    calls: () => calls,
+    flush: () => new Promise((r) => setImmediate(r)),
+  };
+}
+
+test("recarga: 1ª chamada espera a carga; chamadas concorrentes não duplicam", async () => {
+  const h = harness([10]);
+  const [a, b] = await Promise.all([h.refresher(), h.refresher()]);
+  assert.equal(a?.cid10CodesLoaded, 10);
+  assert.equal(b?.cid10CodesLoaded, 10);
+  assert.equal(h.calls(), 1);
+});
+
+test("recarga: antes de 10 min não recarrega; depois recarrega em segundo plano", async () => {
+  const h = harness([10, 14_233]);
+  await h.refresher();
+  h.advance(9 * 60_000);
+  await h.refresher();
+  assert.equal(h.calls(), 1);
+  h.advance(60_000);
+  const stale = await h.refresher();
+  assert.equal(stale?.cid10CodesLoaded, 10, "devolve o atual sem esperar");
+  assert.equal(h.calls(), 2);
+  await h.refresher(); // recarga em andamento → não dispara outra
+  assert.equal(h.calls(), 2);
+  await h.flush();
+  assert.equal((await h.refresher())?.cid10CodesLoaded, 14_233);
+});
+
+test("recarga: falha mantém o catálogo atual e tenta de novo após 1 min", async () => {
+  const h = harness([10, new Error("db fora"), 20]);
+  await h.refresher();
+  h.advance(600_000);
+  await h.refresher();
+  await h.flush();
+  assert.equal(h.errors.length, 1);
+  assert.equal((await h.refresher())?.cid10CodesLoaded, 10);
+  assert.equal(h.calls(), 2);
+  h.advance(60_000);
+  await h.refresher();
+  await h.flush();
+  assert.equal((await h.refresher())?.cid10CodesLoaded, 20);
+});
+
+test("recarga: 1ª carga que falha lança e a próxima chamada tenta de novo", async () => {
+  const h = harness([new Error("boot"), 10]);
+  await assert.rejects(h.refresher(), /boot/);
+  assert.equal((await h.refresher())?.cid10CodesLoaded, 10);
 });
