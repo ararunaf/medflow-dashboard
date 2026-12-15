@@ -15,6 +15,6 @@ export type TissGuideType = (typeof TISS_GUIDE_TYPES)[number];
 export type GuideTypeDetection = {
   guideType: TissGuideType;
   confidence: number;
-  method: "header_regex" | "layout_heuristic" | "unknown";
+  method: "header_regex" | "layout_heuristic" | "structured_ingest" | "unknown";
   alternativeTypes: Array<{ type: TissGuideType; confidence: number }>;
 };
